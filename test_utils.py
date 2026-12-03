@@ -3,6 +3,7 @@
 All subprocess calls are mocked, so these run anywhere - no scanner, no SANE.
     python3 -m unittest test_utils -v
 """
+import pathlib
 import re
 import unittest
 from types import SimpleNamespace
@@ -57,6 +58,10 @@ class TestExpand(unittest.TestCase):
     def test_leaves_other_text_untouched(self):
         self.assertEqual(utils._expand("scanimage --mode=Color"),
                          "scanimage --mode=Color")
+
+    def test_dir_is_script_folder(self):
+        here = str(pathlib.Path(utils.__file__).resolve().parent)
+        self.assertEqual(utils._expand("[dir]/scan_sides.sh x"), here + "/scan_sides.sh x")
 
 
 class TestGetAllScanners(unittest.TestCase):

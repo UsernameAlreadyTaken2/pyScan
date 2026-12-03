@@ -64,9 +64,11 @@ def check(scanner: dict):
 
 def _expand(commando: str) -> str:
     """Substitute placeholders the devices.toml documents but never got replaced.
-    [date]/[datetime] -> a unique timestamp so successive scans don't overwrite."""
+    [date]/[datetime] -> a unique timestamp so successive scans don't overwrite;
+    [dir] -> this script's folder, so devices.toml works on every machine."""
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     return (commando
+            .replace("[dir]", str(pathlib.Path(__file__).resolve().parent))
             .replace("[datetime]", stamp)
             .replace("[date]", stamp))
 

@@ -48,16 +48,16 @@ function = "7"
 
 # Laptop 2026-11-29: alle Funktionen doppelseitig + Leerseiten-Erkennung (einseitige Blaetter -> Rueckseite nach ~/Scans-blank)
 # Papier immer mit Vorderseite nach vorne (lesbar) einlegen
-scan_F1 = '/home/bo/pyScan/scan_sides.sh [date] 300 85 single Color'
+scan_F1 = '[dir]/scan_sides.sh [date] 300 85 single Color'
 
-scan_F3 = '/home/bo/pyScan/scan_sides.sh [date] 200 70 sheets Gray'
+scan_F3 = '[dir]/scan_sides.sh [date] 200 70 sheets Gray'
 
-scan_F4 = '/home/bo/pyScan/scan_sides.sh [date] 200 70 single Color'
+scan_F4 = '[dir]/scan_sides.sh [date] 200 70 single Color'
 
-scan_F5 = '/home/bo/pyScan/scan_sides.sh [date]'
+scan_F5 = '[dir]/scan_sides.sh [date]'
 
-scan_F6 = '/home/bo/pyScan/scan_sides.sh [date] 200 70 single-reverse'
+scan_F6 = '[dir]/scan_sides.sh [date] 200 70 single-reverse'
 
-scan_F7 = '/home/bo/pyScan/scan_sides.sh [date] 200 70 sheets'
+scan_F7 = '[dir]/scan_sides.sh [date] 200 70 sheets'
 
-scan_F2 = '/home/bo/pyScan/scan_sides.sh [date] 300 85 single Gray'
+scan_F2 = '[dir]/scan_sides.sh [date] 300 85 single Gray'
