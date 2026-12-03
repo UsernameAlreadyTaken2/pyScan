@@ -39,21 +39,36 @@ scan = "yes"
 function = "6"
 
 [fi6130.actions.scan_F7]
-# Fotos: Farbe, 600 dpi, jede SEITE ein JPG (q95), nach ~/Scans-Fotos (NICHT paperless)
+# Fotos: Farbe, 300 dpi, jede SEITE ein PNG, zugeschnitten, nach ~/Scans-Fotos (NICHT paperless)
 page-loaded = "yes"
 scan = "yes"
 function = "7"
+
+[fi6130.actions.scan_F8]
+# Fotos: Farbe, 600 dpi, jede SEITE ein JPG (q95), zugeschnitten, nach ~/Scans-Fotos (NICHT paperless)
+page-loaded = "yes"
+scan = "yes"
+function = "8"
+
+[fi6130.actions.scan_F9]
+# Fotos: Farbe, 600 dpi, jede SEITE ein PNG, zugeschnitten, nach ~/Scans-Fotos (NICHT paperless)
+page-loaded = "yes"
+scan = "yes"
+function = "9"
 
 [fi6130.commandos]
 
 # 2026-12-03: alle Tasten doppelseitig, leere Seiten nach ~/Scans-blank.
 # Stapel normal einlegen: Vorderseite lesbar nach oben, Seite 1 oben (Scanner zieht von unten ein).
 # F1-F6 Dokumente (scan_docs.sh, 300 dpi q85, nach PYSCAN_OUT): ungerade = Farbe, gerade = Graustufen.
-# F7 Fotos (scan_images.sh, 600 dpi, jede Seite ein JPG q95, nach ~/Scans-Fotos).
+# F7-F9 Fotos (scan_images.sh, jede Seite eine Datei, zugeschnitten, nach ~/Scans-Fotos):
+#   F7 300 dpi PNG, F8 600 dpi JPG (q95), F9 600 dpi PNG.
 scan_F1 = '[dir]/scan_docs.sh [date] --layout single --mode color'
 scan_F2 = '[dir]/scan_docs.sh [date] --layout single --mode gray'
 scan_F3 = '[dir]/scan_docs.sh [date] --layout sheets --mode color'
 scan_F4 = '[dir]/scan_docs.sh [date] --layout sheets --mode gray'
 scan_F5 = '[dir]/scan_docs.sh [date] --layout sides --mode color'
 scan_F6 = '[dir]/scan_docs.sh [date] --layout sides --mode gray'
-scan_F7 = '[dir]/scan_images.sh [date]'
+scan_F7 = '[dir]/scan_images.sh [date] --dpi 300 --format png'
+scan_F8 = '[dir]/scan_images.sh [date] --dpi 600 --format jpg'
+scan_F9 = '[dir]/scan_images.sh [date] --dpi 600 --format png'
