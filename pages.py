@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the raw duplex scan of a stack (PNM files from scanimage --batch) into PDFs.
+"""Turn the raw duplex scan of a stack (PNM files from scanimage --batch) into PDFs (or JPG/PNG images).
 
 Shared by scan_docs.sh and scan_images.sh. The stack is loaded the normal way: face UP
 (readable), page 1 on top. The fi-6130 pulls the BOTTOM sheet first and delivers per sheet
@@ -7,12 +7,14 @@ Shared by scan_docs.sh and scan_images.sh. The stack is loaded the normal way: f
 degrees gives reading order: sheet 1 front, sheet 1 back, sheet 2 front, ...
 
 Nearly blank sides (under 1% clearly dark pixels: empty backs, bare address sheets) go to
---blank-out as <name>_sideNNN.pdf (NNN = position in reading order) unless --keep-blank.
+--blank-out as <name>_sideNNN.<ext> (NNN = position in reading order) unless --keep-blank.
 
 Layouts:
   single  all kept sides in one <out>/<name>.pdf
   sheets  one PDF per SHEET (front + back), <name>_NNN.pdf; a blank back is left out
-  sides   one PDF per kept side, <name>_NNN.pdf
+  sides   one file per kept side, <name>_NNN.<ext>
+
+--format pdf (default), jpg or png; jpg/png hold one page each, so they need --layout sides.
 """
 import argparse
 import glob
@@ -31,10 +33,22 @@ def is_blank(im):
 
 
 def save_pdf(images, tmp, target, dpi, quality):
-    # write in the temp dir first, then move: the consume folder never sees half a PDF
+    # write in the temp dir first, then move: the consume folder never sees half a file
     part = f"{tmp}/part.pdf"
     images[0].save(part, save_all=True, append_images=images[1:], resolution=dpi, quality=quality)
     shutil.move(part, target)
+
+
+def save_page(im, tmp, target_base, fmt, dpi, quality):
+    """One page as <target_base>.<fmt>."""
+    if fmt == "pdf":
+        return save_pdf([im], tmp, f"{target_base}.pdf", dpi, quality)
+    part = f"{tmp}/part.{fmt}"
+    if fmt == "jpg":
+        im.save(part, "JPEG", quality=quality, dpi=(dpi, dpi), subsampling=0 if quality >= 90 else -1)
+    else:
+        im.save(part, "PNG", dpi=(dpi, dpi), optimize=True)
+    shutil.move(part, f"{target_base}.{fmt}")
 
 
 def main():
@@ -47,8 +61,11 @@ def main():
     ap.add_argument("--mode", choices=["color", "gray"], required=True)
     ap.add_argument("--dpi", type=int, required=True)
     ap.add_argument("--quality", type=int, required=True)
+    ap.add_argument("--format", choices=["pdf", "jpg", "png"], default="pdf")
     ap.add_argument("--keep-blank", action="store_true")
     a = ap.parse_args()
+    if a.format != "pdf" and a.layout != "sides":
+        ap.error(f"--format {a.format} holds one page per file: needs --layout sides")
 
     files = sorted(glob.glob(a.tmp + "/p*.pnm"))
     if not files:
@@ -61,11 +78,11 @@ def main():
         im = Image.open(f).convert(pil_mode).rotate(180)
         if not a.keep_blank and is_blank(im):
             skipped += 1
-            save_pdf([im], a.tmp, f"{a.blank_out}/{a.name}_side{pos:03d}.pdf", a.dpi, a.quality)
+            save_page(im, a.tmp, f"{a.blank_out}/{a.name}_side{pos:03d}", a.format, a.dpi, a.quality)
             continue
         if a.layout == "sides":  # write right away: keeps memory low at high dpi
             kept.append(None)
-            save_pdf([im], a.tmp, f"{a.out}/{a.name}_{len(kept):03d}.pdf", a.dpi, a.quality)
+            save_page(im, a.tmp, f"{a.out}/{a.name}_{len(kept):03d}", a.format, a.dpi, a.quality)
         elif a.layout == "sheets":
             sheets.setdefault((pos + 1) // 2, []).append(im)
         else:
@@ -80,7 +97,7 @@ def main():
             save_pdf(kept, a.tmp, f"{a.out}/{a.name}.pdf", a.dpi, a.quality)
         print(f"saved {len(kept)} side(s) in {a.out}/{a.name}.pdf, {skipped} blank side(s) to {a.blank_out}")
     else:
-        print(f"saved {len(kept)} side(s) as {a.name}_NNN.pdf in {a.out}, {skipped} blank side(s) to {a.blank_out}")
+        print(f"saved {len(kept)} side(s) as {a.name}_NNN.{a.format} in {a.out}, {skipped} blank side(s) to {a.blank_out}")
 
 
 if __name__ == "__main__":

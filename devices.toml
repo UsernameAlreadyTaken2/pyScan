@@ -39,7 +39,7 @@ scan = "yes"
 function = "6"
 
 [fi6130.actions.scan_F7]
-# Fotos: Farbe, 600 dpi / q95, jede SEITE eine PDF, nach ~/Scans-Fotos (NICHT paperless)
+# Fotos: Farbe, 600 dpi, jede SEITE ein JPG (q95), nach ~/Scans-Fotos (NICHT paperless)
 page-loaded = "yes"
 scan = "yes"
 function = "7"
@@ -49,7 +49,7 @@ function = "7"
 # 2026-12-03: alle Tasten doppelseitig, leere Seiten nach ~/Scans-blank.
 # Stapel normal einlegen: Vorderseite lesbar nach oben, Seite 1 oben (Scanner zieht von unten ein).
 # F1-F6 Dokumente (scan_docs.sh, 300 dpi q85, nach PYSCAN_OUT): ungerade = Farbe, gerade = Graustufen.
-# F7 Fotos (scan_images.sh, 600 dpi q95, jede Seite eine PDF, nach ~/Scans-Fotos).
+# F7 Fotos (scan_images.sh, 600 dpi, jede Seite ein JPG q95, nach ~/Scans-Fotos).
 scan_F1 = '[dir]/scan_docs.sh [date] --layout single --mode color'
 scan_F2 = '[dir]/scan_docs.sh [date] --layout single --mode gray'
 scan_F3 = '[dir]/scan_docs.sh [date] --layout sheets --mode color'
