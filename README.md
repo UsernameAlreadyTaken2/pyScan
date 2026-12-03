@@ -1,6 +1,6 @@
 # pyScan
 
-Tastendienst für den **Fujitsu fi-6130**: pyScan fragt jede Sekunde die Tasten und den Papiersensor des Scanners ab (`scanimage -A`). Wird bei eingelegtem Papier **Scan** gedrückt, startet es die Funktion, die am Display eingestellt ist (F1–F9).
+Tastendienst für den **Fujitsu fi-6130**: pyScan fragt jede Sekunde die Tasten und den Papiersensor des Scanners ab (`scanimage -A`). Wird bei eingelegtem Papier **Scan** gedrückt, startet es die Funktion, die am Display eingestellt ist (F1–F9). **Send to** macht dasselbe und schickt zusätzlich einen Link aufs Handy (siehe unten).
 
 ## Tastenbelegung
 
@@ -24,7 +24,18 @@ Alle Tasten scannen **beidseitig**. Leere Seiten (leere Rückseiten, fast leere 
 | **F8** | 600 dpi   | JPG    |
 | **F9** | 600 dpi   | PNG    |
 
-Die Belegung steht in `devices.toml` (`[fi6130.actions.*]` = Auslöser, `[fi6130.commandos]` = Befehl). `[dir]` steht dort für den pyScan-Ordner, `[date]` für einen Zeitstempel als Dateiname.
+Leere Seiten und Zuschnitt: Der fi-6130 scannt hinter dem Papier einen **grauen** Hintergrund mit. `pages.py` misst ihn an den Seitenrändern und erkennt alles, was sich davon abhebt, als Papier. Auf Leerseiten wird nur innerhalb des Papiers geprüft, und zugeschnitten wird auf die Papierkante.
+
+### Send to: zusätzlich teilen per Link
+
+**Send to** statt **Scan** führt dieselbe Funktion F1–F9 aus und dazu:
+
+1. eine Kopie des Ergebnisses nach `~/Scans-share/<name>/`, bevor das Original an sein Ziel geht (Paperless holt Dateien sofort aus dem Consume-Ordner),
+2. einen **ntfy-Push**: Antippen oder „Anzeigen“ öffnet direkt die **erste Datei**. Bei mehreren Dateien öffnet ein zweiter Knopf „Alle N Dateien“ den Ordner.
+
+Die Links funktionieren in jedem Browser, aber **nur im Heimnetz** (`http://192.168.20.21:8091/…`, ohne Passwort). Kopien im Freigabeordner werden nach **14 Tagen** automatisch gelöscht. Die Originale bleiben.
+
+Die Belegung steht in `devices.toml` (`[fi6130.actions.*]` = Auslöser, `[fi6130.commandos]` = Befehl). `[dir]` steht dort für den pyScan-Ordner, `[date]` für einen Zeitstempel als Dateiname. `[fi6130.share]` legt fest, dass der Sensor `email` (= Send to) den Sensor `scan` ersetzt und `--share` an den Befehl angehängt wird.
 
 ## Dateien
 
@@ -35,7 +46,7 @@ Die Belegung steht in `devices.toml` (`[fi6130.actions.*]` = Auslöser, `[fi6130
 | `devices.toml`   | Scanner und Tastenbelegung |
 | `scan_docs.sh`   | Dokumente scannen (Standard 300 dpi, q85, PDF, nach `PYSCAN_OUT`) |
 | `scan_images.sh` | Fotos scannen (Standard 600 dpi, q95, JPG, zugeschnitten, nach `PYSCAN_PHOTO_OUT`) |
-| `scan_lib.sh`    | gemeinsamer Teil: Optionen prüfen, Duplex-Scan |
+| `scan_lib.sh`    | gemeinsamer Teil: Optionen prüfen, Duplex-Scan, Ergebnis verteilen, `--share` mit Push |
 | `pages.py`       | Nachbearbeitung: Reihenfolge, Drehen, Leerseiten, Zuschnitt, PDF/JPG/PNG |
 | `test_utils.py`  | Unit-Tests: `python3 -m unittest test_utils` |
 
@@ -43,13 +54,14 @@ Die Belegung steht in `devices.toml` (`[fi6130.actions.*]` = Auslöser, `[fi6130
 
 ```
 scan_docs.sh   <name> [--dpi 300] [--quality 85] [--layout single|sheets|sides]
-                      [--mode color|gray] [--format pdf|jpg|png] [--out DIR] [--keep-blank] [--crop]
+                      [--mode color|gray] [--format pdf|jpg|png] [--out DIR] [--keep-blank] [--crop] [--share]
 scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
-                      [--mode color|gray] [--format jpg|png|pdf] [--out DIR] [--keep-blank] [--no-crop]
+                      [--mode color|gray] [--format jpg|png|pdf] [--out DIR] [--keep-blank] [--no-crop] [--share]
 ```
 
 - `single` = eine Datei, `sheets` = eine Datei pro Blatt, `sides` = eine Datei pro Seite.
 - JPG und PNG gibt es nur mit `sides`.
+- `--share` macht die Kopie in den Freigabeordner und schickt den Push (wie Send to).
 - Unbekannte Werte brechen mit einer Fehlermeldung ab.
 
 ### Umgebungsvariablen
@@ -59,6 +71,9 @@ scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
 | `PYSCAN_OUT`        | `~/Scans`         | Ziel für Dokumente |
 | `PYSCAN_PHOTO_OUT`  | `~/Scans-Fotos`   | Ziel für Fotos (`PYSCAN_OUT` gilt hier bewusst nicht) |
 | `PYSCAN_BLANK_OUT`  | `~/Scans-blank`   | Ziel für aussortierte leere Seiten |
+| `PYSCAN_SHARE_DIR`  | `~/Scans-share`   | Freigabeordner für `--share` |
+| `PYSCAN_SHARE_URL`  | –                 | Adresse, unter der der Freigabeordner erreichbar ist (office: `http://192.168.20.21:8091`) |
+| `PYSCAN_NTFY_URL`   | –                 | ntfy-Topic für den Push; ohne diese Variable gibt es keinen Push |
 | `SANE_CONFIG_DIR`   | –                 | eigener SANE-Ordner nur mit `fujitsu` (sonst dauert die Suche ~7 s und Tastendrücke gehen verloren) |
 | `SANE_DEFAULT_DEVICE` | –               | `fujitsu:fi-6130dj:446340` |
 
@@ -68,9 +83,11 @@ scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
 - systemd-Dienst `/etc/systemd/system/pyscan.service` (User `pi`, `PYSCAN_OUT=~/paperless-ngx/consume`)
 - udev-Regel `/etc/udev/rules.d/90-pyscan.rules` startet den Dienst, sobald sich der Scanner (USB 04c5:114f) meldet. Wird der Scanner ausgeschaltet, stoppt systemd den Dienst (`BindsTo=`).
 - Log: `journalctl -u pyscan -f`
+- Freigabe: `pyscan-share.service` stellt `~/Scans-share` auf Port **8091** bereit (`python3 -m http.server`, nur LAN). Die Regel `/etc/tmpfiles.d/pyscan-share.conf` löscht dort alles, was älter als 14 Tage ist; das tägliche Aufräumen von systemd setzt sie um.
+- Push über den eigenen ntfy-Server auf dem Pi (Port 8090)
 
-**Laptop** (nur übergangsweise, Scans nach `~/Scans`):
+**Laptop** (abgeschaltet; nur falls der Scanner dort angeschlossen wird, Scans nach `~/Scans`):
 - User-Dienst `~/.config/systemd/user/pyscan.service`, Log: `journalctl --user -u pyscan -f`
-- Abschalten, wenn der Scanner wieder am Pi hängt: `systemctl --user disable --now pyscan`
+- Einschalten mit `systemctl --user enable --now pyscan`, abschalten mit `systemctl --user disable --now pyscan`. Nie gleichzeitig mit dem Pi betreiben.
 
 **Voraussetzungen:** `sane-utils` (`scanimage`), `python3-pil`, `tomlkit` (im venv bzw. Python von `main.py`).
