@@ -15,13 +15,15 @@ Layouts:
   sides   one file per kept side, <name>_NNN.<ext>
 
 --format pdf (default), jpg or png; jpg/png hold one page each, so they need --layout sides.
+--crop trims each kept side to its content (photos on the white scanner backing); blank
+sides are never cropped.
 """
 import argparse
 import glob
 import shutil
 import sys
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 
 def is_blank(im):
@@ -30,6 +32,25 @@ def is_blank(im):
     w, h = im.size
     g = ImageOps.grayscale(im).crop((w // 20, h // 20, w - w // 20, h - h // 20))
     return sum(g.histogram()[:160]) / (g.width * g.height) < 0.01
+
+
+def crop_to_content(im, dpi):
+    """Trim the white scanner backing around a photo. Works on a 1/8 thumbnail: a pixel
+    counts as content when clearly darker than the backing (< 225); a median filter removes
+    dust specks. Keeps a small margin (~1 mm) and leaves the side alone when nothing
+    sensible is found (no content, or under 1% of the page)."""
+    f = 8
+    small = ImageOps.grayscale(im).reduce(f)
+    mask = small.point(lambda v: 255 if v < 225 else 0).filter(ImageFilter.MedianFilter(5))
+    box = mask.getbbox()
+    if not box:
+        return im
+    x0, y0, x1, y1 = box
+    if (x1 - x0) * (y1 - y0) < 0.01 * small.width * small.height:
+        return im
+    m = max(1, round(dpi / 25.4))  # ~1 mm
+    return im.crop((max(0, x0 * f - m), max(0, y0 * f - m),
+                    min(im.width, x1 * f + m), min(im.height, y1 * f + m)))
 
 
 def save_pdf(images, tmp, target, dpi, quality):
@@ -63,6 +84,7 @@ def main():
     ap.add_argument("--quality", type=int, required=True)
     ap.add_argument("--format", choices=["pdf", "jpg", "png"], default="pdf")
     ap.add_argument("--keep-blank", action="store_true")
+    ap.add_argument("--crop", action="store_true", help="trim each kept side to its content")
     a = ap.parse_args()
     if a.format != "pdf" and a.layout != "sides":
         ap.error(f"--format {a.format} holds one page per file: needs --layout sides")
@@ -80,6 +102,8 @@ def main():
             skipped += 1
             save_page(im, a.tmp, f"{a.blank_out}/{a.name}_side{pos:03d}", a.format, a.dpi, a.quality)
             continue
+        if a.crop:
+            im = crop_to_content(im, a.dpi)
         if a.layout == "sides":  # write right away: keeps memory low at high dpi
             kept.append(None)
             save_page(im, a.tmp, f"{a.out}/{a.name}_{len(kept):03d}", a.format, a.dpi, a.quality)
