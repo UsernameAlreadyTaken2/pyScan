@@ -1,0 +1,146 @@
+"""Unit tests for pyScan/utils.py.
+
+All subprocess calls are mocked, so these run anywhere - no scanner, no SANE.
+    python3 -m unittest test_utils -v
+"""
+import re
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+import utils
+
+
+def fake_proc(stdout="", stderr="", returncode=0):
+    return SimpleNamespace(stdout=stdout, stderr=stderr, returncode=returncode)
+
+
+# Representative `scanimage -d <dev> -A` sensor lines for an fi-6130.
+AOPTS = """
+Options specific to device `fujitsu:fi-6130dj:446340':
+  Sensors and Buttons:
+    --page-loaded[=(yes|no)] [no] [hardware]
+    --function 0..15 [1] [hardware]
+    --top-edge[=(yes|no)] [yes] [hardware]
+    --scan-sw[=(yes|no)] [no] [hardware]
+  Geometry:
+    -l 0..224mm [0]
+"""
+
+
+class TestLineToDict(unittest.TestCase):
+    def test_parses_sensor_line(self):
+        d = utils.line_to_dict("--page-loaded[=(yes|no)] [no] [hardware]")
+        self.assertEqual(d["key"], "page-loaded")
+        self.assertEqual(d["value"], "no")
+
+    def test_parses_function_line(self):
+        d = utils.line_to_dict("--function 0..15 [1] [hardware]")
+        self.assertEqual(d["key"], "function")
+        self.assertEqual(d["value"], "1")
+
+    def test_returns_none_on_junk(self):
+        # Must not raise AttributeError on a non-matching line (old bug).
+        self.assertIsNone(utils.line_to_dict("Geometry:"))
+        self.assertIsNone(utils.line_to_dict(""))
+
+
+class TestExpand(unittest.TestCase):
+    def test_substitutes_date(self):
+        out = utils._expand('scanimage --batch="/c/[date].pdf"')
+        self.assertNotIn("[date]", out)
+        self.assertRegex(out, r"/c/\d{4}-\d{2}-\d{2}_\d{6}\.pdf")
+
+    def test_substitutes_datetime_alias(self):
+        self.assertNotIn("[datetime]", utils._expand("x_[datetime]_y"))
+
+    def test_leaves_other_text_untouched(self):
+        self.assertEqual(utils._expand("scanimage --mode=Color"),
+                         "scanimage --mode=Color")
+
+
+class TestGetAllScanners(unittest.TestCase):
+    def test_parses_and_strips(self):
+        with mock.patch.object(utils.sub, "run",
+                               return_value=fake_proc(stdout="dev:a\ndev:b\n\n")):
+            self.assertEqual(utils.get_all_scanners(), ["dev:a", "dev:b"])
+
+    def test_ignores_stderr_noise_when_stdout_present(self):
+        with mock.patch.object(utils.sub, "run",
+                               return_value=fake_proc(stdout="dev:a\n",
+                                                      stderr="warning: foo",
+                                                      returncode=0)):
+            self.assertEqual(utils.get_all_scanners(), ["dev:a"])
+
+    def test_returns_empty_on_hard_failure(self):
+        with mock.patch.object(utils.sub, "run",
+                               return_value=fake_proc(stdout="", stderr="no dev",
+                                                      returncode=1)):
+            self.assertEqual(utils.get_all_scanners(), [])
+
+
+class TestCheck(unittest.TestCase):
+    scanner = {"device": "fujitsu:fi-6130dj:446340", "sensors": "hardware"}
+
+    def test_builds_sensor_dict_despite_stderr(self):
+        with mock.patch.object(utils.sub, "run",
+                               return_value=fake_proc(stdout=AOPTS,
+                                                      stderr="scanning noise",
+                                                      returncode=0)):
+            s = utils.check(self.scanner)
+        self.assertIsInstance(s, dict)
+        self.assertEqual(s["page-loaded"]["value"], "no")
+        self.assertEqual(s["function"]["value"], "1")
+        self.assertNotIn("l", s)  # non-hardware geometry line excluded
+
+    def test_error_when_failed_and_no_output(self):
+        with mock.patch.object(utils.sub, "run",
+                               return_value=fake_proc(stdout="", returncode=1)):
+            self.assertEqual(utils.check(self.scanner), "error")
+
+
+class TestProcess(unittest.TestCase):
+    def make_scanner(self):
+        return {
+            "device": "fujitsu:fi-6130dj:446340",
+            "sensors": "hardware",
+            "actions": {"scan_F1": {"page-loaded": "yes", "function": "1"}},
+            "commandos": {"scan_F1": 'scanimage --batch="/consume/[date].pdf"'},
+        }
+
+    def test_runs_scan_when_triggers_match(self):
+        sensors = {"page-loaded": {"value": "yes"}, "function": {"value": "1"}}
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch.object(utils.sub, "run") as run:
+            utils.process(self.make_scanner())
+        run.assert_called_once()
+        cmd = run.call_args[0][0][0]
+        self.assertTrue(cmd.startswith("scanimage"))
+        self.assertNotIn("[date]", cmd)          # placeholder expanded
+        self.assertRegex(cmd, r"\d{4}-\d{2}-\d{2}_\d{6}")
+
+    def test_no_scan_when_triggers_mismatch(self):
+        sensors = {"page-loaded": {"value": "no"}, "function": {"value": "1"}}
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch.object(utils.sub, "run") as run:
+            utils.process(self.make_scanner())
+        run.assert_not_called()
+
+    def test_no_scan_when_sensor_key_absent(self):
+        sensors = {"function": {"value": "1"}}  # page-loaded missing
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch.object(utils.sub, "run") as run:
+            utils.process(self.make_scanner())
+        run.assert_not_called()
+
+    def test_tolerates_non_dict_status(self):
+        # check() returning "error"/list must not raise or scan (old crash path).
+        for bad in ("error", ["some", "lines"]):
+            with mock.patch.object(utils, "check", return_value=bad), \
+                 mock.patch.object(utils.sub, "run") as run:
+                utils.process(self.make_scanner())
+            run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

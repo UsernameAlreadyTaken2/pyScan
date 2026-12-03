@@ -3,60 +3,73 @@ from subprocess import PIPE
 
 import re
 import pathlib
+from datetime import datetime
 
 
 def get_all_scanners():
     # run a subprocess to scanimages as formatted list: return only device-name
-    proc = sub.Popen(
-        [f"scanimage -f %d%n"],
-        stdin=PIPE,
-        stdout=PIPE,
-        stderr=PIPE,
+    proc = sub.run(
+        ["scanimage -f %d%n"],
+        capture_output=True,
+        text=True,
         shell=True,
     )
 
-    error = proc.stderr.read().decode("utf-8")
+    # scanimage prints harmless warnings to stderr even on success;
+    # only treat it as a failure if nothing usable came back.
+    if proc.returncode != 0 and not proc.stdout.strip():
+        print(proc.stderr.strip())
+        return []
 
-    if error != "":
-        print(error)
-        return "error"
+    return [d for d in proc.stdout.split("\n") if d.strip()]
 
-    return proc.stdout.read().decode("utf-8").split("\n")
 
-def line_to_dict(x:str):
+def line_to_dict(x: str):
     regexp = r'--(?P<key>[a-z0-9-]*)[ \[](?P<info>.*?)[\] ]*?\[(?P<value>.*?)\] ?(?P<group>\[.*\])?'
 
-    return re.match(regexp, x).groupdict()
+    m = re.match(regexp, x)
+    return m.groupdict() if m else None
 
-def check(scanner:dict):
 
-    proc = sub.Popen(
+def check(scanner: dict):
+
+    proc = sub.run(
         [f'scanimage -d {scanner["device"]} -A --format="pnm"'],
-        #stdin=PIPE,
-        stdout=PIPE,
-        stderr=PIPE,
+        capture_output=True,
+        text=True,
         shell=True,
     )
 
-    error = proc.stderr.read().decode("utf-8")
-
-    if error != "":
-        print(error)
+    # -A (list all options) returns its data on stdout; stderr is noise.
+    # Only bail if the command truly failed with no output to parse.
+    if proc.returncode != 0 and not proc.stdout.strip():
+        print(proc.stderr.strip())
         return "error"
 
+    status = proc.stdout.split("\n")
 
-    status = proc.stdout.read().decode("utf-8").split("\n")
+    sensors = [
+        d
+        for d in (line_to_dict(x.strip(" ")) for x in status if scanner["sensors"] in x)
+        if d is not None  # drop lines the regex didn't match
+    ]
 
-    sensors = [line_to_dict(x.strip(" ")) # remove leading and trailing spaces
-    for x in status
-    if scanner["sensors"] in x ]# only lines with sensor-data
-
-    sensors_dict = {item['key']:item for item in sensors}
+    sensors_dict = {item['key']: item for item in sensors}
 
     if len(sensors_dict) == 0:
         return status
 
     return sensors_dict
+
+
+def _expand(commando: str) -> str:
+    """Substitute placeholders the devices.toml documents but never got replaced.
+    [date]/[datetime] -> a unique timestamp so successive scans don't overwrite."""
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    return (commando
+            .replace("[datetime]", stamp)
+            .replace("[date]", stamp))
+
 
 def __create_device_toml__():
     # run scanimage -L
@@ -70,69 +83,72 @@ def __create_device_toml__():
 
     doc["title"] = "devices"
 
+
 def check_devices():
 
-    proc = sub.Popen(
-        [f'lsusb'],
-        #stdin=PIPE,
-        stdout=PIPE,
-        stderr=PIPE,
+    proc = sub.run(
+        ["lsusb"],
+        capture_output=True,
+        text=True,
         shell=True,
     )
 
-    error = proc.stderr.read().decode("utf-8")
-
-    if error != "":
-        print(error)
+    if proc.returncode != 0:
+        print(proc.stderr.strip())
         return "error"
 
+    return proc.stdout.split("\n")
 
-    return proc.stdout.read().decode("utf-8").split("\n")
 
 def process(scanner):
     status = check(scanner)
 
+    # check() can return "error" (str) or raw lines (list) when it can't read
+    # sensors; without a sensor dict there's nothing to match against.
+    if not isinstance(status, dict):
+        return
+
     try:
         for action_name, action in scanner["actions"].items():
 
-            matching_triggers = [status[key]["value"] == value for key,value in action.items()]
+            matching_triggers = [
+                (status.get(key) or {}).get("value") == value
+                for key, value in action.items()
+            ]
 
-            if all(matching_triggers):
-                action_commando = scanner["commandos"][action_name]
-                print(f'action {action_name}: run { action_commando }')
+            if matching_triggers and all(matching_triggers):
+                action_commando = _expand(scanner["commandos"][action_name])
+                print(f'action {action_name}: run {action_commando}')
 
-                if action_commando.startswith("scanimage"):
-                    proc = sub.Popen(
-                        [action_commando],
-                        #stdin=PIPE,
-                        #stdout=PIPE,
-                        #stderr=PIPE,
-                        shell=True,
-                        )
-
+                if action_commando.startswith(("scanimage", str(pathlib.Path(__file__).resolve().parent) + "/")):
+                    # run() blocks until the whole ADF stack is scanned, which
+                    # also debounces the 1-second poll loop (no overlapping scans
+                    # while paper is still loaded / the button still pressed).
+                    sub.run([action_commando], shell=True)
 
     except Exception as e:
-        #print(status)
+        # print(status)
         print(f"Error: {e}")
+
 
 def __backup__():
     A4_WIDTH, A4_HEIGHT = 210, 297
 
-    scanjob={
+    scanjob = {
         # standard
-        "source":["ADF Front","ADF Back","ADF Duplex"][-1],
-        "mode": ["Lineart","Halftone","Gray","Color"][-1],
-        "resolution":300, #50..600 dpi
+        "source": ["ADF Front", "ADF Back", "ADF Duplex"][-1],
+        "mode": ["Lineart", "Halftone", "Gray", "Color"][-1],
+        "resolution": 300,  # 50..600 dpi
         # geometry
         "page-width": A4_WIDTH,
         "page-height": A4_HEIGHT,
         # enhancement
-        "brightness":0,
-        "contrast":0,
-        "threshold":0,
-        "rif":["yes","no"][1], # reverse-image-format
+        "brightness": 0,
+        "contrast": 0,
+        "threshold": 0,
+        "rif": ["yes", "no"][1],  # reverse-image-format
         # advanced
         # todo or not todo
-        }
+    }
 
     return
