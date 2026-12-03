@@ -3,3 +3,5 @@ __pycache__/
 *.prev
 *.orig
 tmp.*/
+label/label.png
+label/label.pdf
