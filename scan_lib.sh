@@ -65,11 +65,14 @@ for f in "${files[@]}"; do mv "$f" "$out/"; done
 echo "moved ${#files[@]} file(s) to $out"
 
 if [ -n "$share" ] && [ -n "${PYSCAN_NTFY_URL:-}" ]; then
+  # the push opens the FIRST file directly; with several files a second button opens the folder
   base="${PYSCAN_SHARE_URL:-}/$name/"
-  if [ ${#files[@]} -eq 1 ]; then link="$base$(basename "${files[0]}")"; else link="$base"; fi
+  link="$base$(basename "${files[0]}")"
+  actions="view, Anzeigen, $link"
+  [ ${#files[@]} -gt 1 ] && actions="$actions; view, Alle ${#files[@]} Dateien, $base"
   curl -fsS -m 10 -o /dev/null \
     -H "Title: Scan $name" -H "Tags: page_facing_up" -H "Click: $link" \
-    -H "Actions: view, Anzeigen, $link" \
+    -H "Actions: $actions" \
     -d "${#files[@]} Datei(en) bereit: $link" "$PYSCAN_NTFY_URL" \
     && echo "ntfy sent: $link" || echo "ntfy failed (scan is saved anyway)" >&2
 fi
