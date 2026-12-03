@@ -15,15 +15,15 @@ Layouts:
   sides   one file per kept side, <name>_NNN.<ext>
 
 --format pdf (default), jpg or png; jpg/png hold one page each, so they need --layout sides.
---crop trims each kept side to its content (photos on the white scanner backing); blank
-sides are never cropped.
+--crop trims each kept side to the paper (photos on the grey scanner backing); blank
+sides are never cropped. Blank detection only looks at the paper, not at the backing.
 """
 import argparse
 import glob
 import shutil
 import sys
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
 
 def is_blank(im):
@@ -34,11 +34,43 @@ def is_blank(im):
     return sum(g.histogram()[:160]) / (g.width * g.height) < 0.01
 
 
+def find_paper(im):
+    """Locate the sheet/photo on the scanner backing. The fi-6130 backing is GREY (~155), and the
+    first ~25 rows are white padding. The backing colour is measured on the left/right edges;
+    everything clearly different from it (darker photo or whiter paper) is paper. Works on a 1/8
+    thumbnail with a median filter against dust. Returns the paper box in full-size pixels, or
+    None when no backing is visible (paper fills the whole width, e.g. A4) or nothing is found."""
+    f = 8
+    small = im.convert("RGB").reduce(f)
+    W, H = small.size
+    sw = max(1, W // 50)
+    edges = [small.crop((0, H // 10, sw, H * 9 // 10)), small.crop((W - sw, H // 10, W, H * 9 // 10))]
+    meds = [ImageStat.Stat(e).median for e in edges]
+    bg = tuple(round((a + b) / 2) for a, b in zip(*meds))
+    if min(bg) >= 220:  # edges are white: paper covers the full width, no backing to compare with
+        return None
+    diff = ImageChops.difference(small, Image.new("RGB", small.size, bg))
+    r, g, b = diff.split()
+    mask = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v > 28 else 0)
+    # white padding rows: the edge there is white instead of backing grey -> not paper
+    edge_col = ImageOps.grayscale(small.crop((0, 0, sw, H))).resize((1, H))
+    pad_rows = [y for y, v in enumerate(edge_col.getdata()) if v >= 235]
+    if pad_rows:
+        px = mask.load()
+        for y in pad_rows:
+            for x in range(W):
+                px[x, y] = 0
+    mask = mask.filter(ImageFilter.MedianFilter(5))
+    box = mask.getbbox()
+    if not box or (box[2] - box[0]) * (box[3] - box[1]) < 0.01 * W * H:
+        return None
+    x0, y0, x1, y1 = box
+    return (x0 * f, y0 * f, min(im.width, x1 * f), min(im.height, y1 * f))
+
+
 def crop_to_content(im, dpi):
-    """Trim the white scanner backing around a photo. Works on a 1/8 thumbnail: a pixel
-    counts as content when clearly darker than the backing (< 225); a median filter removes
-    dust specks. Keeps a small margin (~1 mm) and leaves the side alone when nothing
-    sensible is found (no content, or under 1% of the page)."""
+    """Fallback when no backing is visible (find_paper() gave None): trim white around dark
+    content (< 225) on a 1/8 thumbnail, median-filtered against dust."""
     f = 8
     small = ImageOps.grayscale(im).reduce(f)
     mask = small.point(lambda v: 255 if v < 225 else 0).filter(ImageFilter.MedianFilter(5))
@@ -98,12 +130,13 @@ def main():
     kept, sheets, skipped = [], {}, 0
     for pos, f in enumerate(order, 1):
         im = Image.open(f).convert(pil_mode).rotate(180)
-        if not a.keep_blank and is_blank(im):
+        paper = find_paper(im)  # None: no grey backing visible (paper fills the width)
+        if not a.keep_blank and is_blank(im.crop(paper) if paper else im):
             skipped += 1
             save_page(im, a.tmp, f"{a.blank_out}/{a.name}_side{pos:03d}", a.format, a.dpi, a.quality)
             continue
         if a.crop:
-            im = crop_to_content(im, a.dpi)
+            im = im.crop(paper) if paper else crop_to_content(im, a.dpi)
         if a.layout == "sides":  # write right away: keeps memory low at high dpi
             kept.append(None)
             save_page(im, a.tmp, f"{a.out}/{a.name}_{len(kept):03d}", a.format, a.dpi, a.quality)
