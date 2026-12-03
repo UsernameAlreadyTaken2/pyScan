@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Turn the raw duplex scan of a stack (PNM files from scanimage --batch) into PDFs.
+
+Shared by scan_docs.sh and scan_images.sh. The stack is loaded the normal way: face UP
+(readable), page 1 on top. The fi-6130 pulls the BOTTOM sheet first and delivers per sheet
+(reverse side, front side), all upside down. Reversing the whole sequence and rotating 180
+degrees gives reading order: sheet 1 front, sheet 1 back, sheet 2 front, ...
+
+Nearly blank sides (under 1% clearly dark pixels: empty backs, bare address sheets) go to
+--blank-out as <name>_sideNNN.pdf (NNN = position in reading order) unless --keep-blank.
+
+Layouts:
+  single  all kept sides in one <out>/<name>.pdf
+  sheets  one PDF per SHEET (front + back), <name>_NNN.pdf; a blank back is left out
+  sides   one PDF per kept side, <name>_NNN.pdf
+"""
+import argparse
+import glob
+import shutil
+import sys
+
+from PIL import Image, ImageOps
+
+
+def is_blank(im):
+    # ignore a 5% border (shadows/edges); blank = under 1% clearly dark pixels
+    # (real text pages measured 4.7-16.5%, a bare address sheet 0.37%)
+    w, h = im.size
+    g = ImageOps.grayscale(im).crop((w // 20, h // 20, w - w // 20, h - h // 20))
+    return sum(g.histogram()[:160]) / (g.width * g.height) < 0.01
+
+
+def save_pdf(images, tmp, target, dpi, quality):
+    # write in the temp dir first, then move: the consume folder never sees half a PDF
+    part = f"{tmp}/part.pdf"
+    images[0].save(part, save_all=True, append_images=images[1:], resolution=dpi, quality=quality)
+    shutil.move(part, target)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--in", dest="tmp", required=True, help="folder with p*.pnm from scanimage")
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--blank-out", required=True)
+    ap.add_argument("--layout", choices=["single", "sheets", "sides"], required=True)
+    ap.add_argument("--mode", choices=["color", "gray"], required=True)
+    ap.add_argument("--dpi", type=int, required=True)
+    ap.add_argument("--quality", type=int, required=True)
+    ap.add_argument("--keep-blank", action="store_true")
+    a = ap.parse_args()
+
+    files = sorted(glob.glob(a.tmp + "/p*.pnm"))
+    if not files:
+        sys.exit("nothing scanned")
+    order = files[::-1]  # bottom sheet came first: back to front
+    pil_mode = "L" if a.mode == "gray" else "RGB"
+
+    kept, sheets, skipped = [], {}, 0
+    for pos, f in enumerate(order, 1):
+        im = Image.open(f).convert(pil_mode).rotate(180)
+        if not a.keep_blank and is_blank(im):
+            skipped += 1
+            save_pdf([im], a.tmp, f"{a.blank_out}/{a.name}_side{pos:03d}.pdf", a.dpi, a.quality)
+            continue
+        if a.layout == "sides":  # write right away: keeps memory low at high dpi
+            kept.append(None)
+            save_pdf([im], a.tmp, f"{a.out}/{a.name}_{len(kept):03d}.pdf", a.dpi, a.quality)
+        elif a.layout == "sheets":
+            sheets.setdefault((pos + 1) // 2, []).append(im)
+        else:
+            kept.append(im)
+
+    if a.layout == "sheets":
+        for k, s in enumerate(sorted(sheets), 1):
+            save_pdf(sheets[s], a.tmp, f"{a.out}/{a.name}_{k:03d}.pdf", a.dpi, a.quality)
+        print(f"saved {len(sheets)} sheet(s) as {a.name}_NNN.pdf in {a.out}, {skipped} blank side(s) to {a.blank_out}")
+    elif a.layout == "single":
+        if kept:
+            save_pdf(kept, a.tmp, f"{a.out}/{a.name}.pdf", a.dpi, a.quality)
+        print(f"saved {len(kept)} side(s) in {a.out}/{a.name}.pdf, {skipped} blank side(s) to {a.blank_out}")
+    else:
+        print(f"saved {len(kept)} side(s) as {a.name}_NNN.pdf in {a.out}, {skipped} blank side(s) to {a.blank_out}")
+
+
+if __name__ == "__main__":
+    main()

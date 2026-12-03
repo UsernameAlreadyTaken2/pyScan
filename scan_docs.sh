@@ -1,0 +1,10 @@
+#!/bin/bash
+# Scan DOCUMENTS from the ADF: duplex, blank sides sorted out, PDFs to $PYSCAN_OUT
+# (on the office Pi: paperless consume; default ~/Scans).
+# Load the stack face up (readable), page 1 on top.
+USAGE='usage: scan_docs.sh <name> [--dpi 300] [--quality 85] [--layout single|sheets|sides]
+                   [--mode color|gray] [--out DIR] [--keep-blank]
+  single = one PDF, sheets = one PDF per sheet, sides = one PDF per side'
+DEFAULT_DPI=300 DEFAULT_QUALITY=85 DEFAULT_LAYOUT=single DEFAULT_MODE=color
+DEFAULT_OUT="${PYSCAN_OUT:-$HOME/Scans}"
+source "$(dirname "$(readlink -f "$0")")/scan_lib.sh"
