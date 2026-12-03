@@ -1,21 +1,20 @@
 #!/bin/bash
-# Bulk DUPLEX scan (color or gray) of a stack; every SIDE becomes its own PDF (default) or all go into one PDF ('single').
-# Paper loaded face UP (readable, facing the operator) like scan_back.sh, so both sides arrive
-# upside down -> rotated 180 degrees. In "ADF Duplex" the fi-6130 delivers the front-sensor side
-# (= the sheet's REVERSE side here) first, so each pair is swapped to give reading order:
-# <name>_001 = sheet 1 front, _002 = sheet 1 back, _003 = sheet 2 front, ...
-# Nearly blank sides (under 1% clearly dark pixels: empty backs, bare address sheets) go to
-# ${PYSCAN_BLANK_OUT:-~/Scans-blank}/<name>_sideNNN.pdf (NNN = position in the scanned stack)
-# instead of the main folder; set PYSCAN_KEEP_BLANK=1 to treat every side as normal.
-# Usage: scan_sides.sh <name> [dpi=200] [jpeg-quality=70] [sides|sheets|single|single-reverse] [Color|Gray]
+# Bulk DUPLEX scan (color or gray) of a stack. Load the stack the normal way: face UP (readable),
+# page 1 on top. The fi-6130 pulls the BOTTOM sheet first, so the stack is scanned back to front
+# and every side arrives upside down: the whole side sequence is reversed and rotated 180 degrees.
+# Per sheet the scanner delivers (reverse side, front side); reversing the whole sequence turns
+# that into reading order: sheet 1 front, sheet 1 back, sheet 2 front, ...
+# Every sheet is scanned on both sides; nearly blank sides (under 1% clearly dark pixels: empty
+# backs, bare address sheets) go to ${PYSCAN_BLANK_OUT:-~/Scans-blank}/<name>_sideNNN.pdf
+# (NNN = position in reading order) instead of the main folder; PYSCAN_KEEP_BLANK=1 keeps them all.
+# Usage: scan_sides.sh <name> [dpi=300] [jpeg-quality=85] [single|sheets|sides] [Color|Gray]
+#   'single': all kept sides in one ${PYSCAN_OUT:-~/Scans}/<name>.pdf
 #   'sheets': one PDF per SHEET (front + back), <name>_NNN.pdf; a blank back is left out (1-page PDF)
-#   -> ${PYSCAN_OUT:-~/Scans}/<name>_NNN.pdf, or with 'single' all kept sides in one <name>.pdf
-#   'single-reverse': one PDF, stack loaded with page 1 at the BOTTOM (scanned last): the whole
-#   scanned side sequence is reversed, so the last ADF-back side becomes page 1.
+#   'sides':  one PDF per kept side, <name>_NNN.pdf
 set -euo pipefail
 dest="${PYSCAN_OUT:-$HOME/Scans}"; mkdir -p "$dest"
 blankdest="${PYSCAN_BLANK_OUT:-$HOME/Scans-blank}"; mkdir -p "$blankdest"
-dpi="${2:-200}"; quality="${3:-70}"; layout="${4:-sides}"; mode="${5:-Color}"
+dpi="${2:-300}"; quality="${3:-85}"; layout="${4:-single}"; mode="${5:-Color}"
 tmp=$(mktemp -d "$(dirname "$(readlink -f "$0")")/tmp.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 scanimage --progress --format=pnm --source="ADF Duplex" --batch="$tmp/p%03d.pnm" \
@@ -26,19 +25,13 @@ import sys, glob, os, shutil
 from PIL import Image, ImageOps
 tmp, dest, name, dpi, q, keep_blank = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), sys.argv[6] == "1"
 blankdest = sys.argv[7]
-single = sys.argv[8] in ("single", "single-reverse")
+single = sys.argv[8] == "single"
 sheets = sys.argv[8] == "sheets"
 sheet_pages = {}   # sheet number -> kept images
-reverse = sys.argv[8] == "single-reverse"
 color = "L" if sys.argv[9] == "Gray" else "RGB"
 kept = []
 files = sorted(glob.glob(tmp + "/p*.pnm"))
-order = []
-if reverse:                                 # page 1 was scanned last: reverse the whole sequence
-    order = files[::-1]
-else:
-    for i in range(0, len(files), 2):       # swap each (reverse, front) pair -> (front, reverse)
-        order += files[i:i + 2][::-1]
+order = files[::-1]                         # bottom sheet came first: back to front
 
 def blank(im):
     # ignore a 5% border (shadows/edges); blank = under 1% clearly dark pixels

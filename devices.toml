@@ -2,62 +2,50 @@
 device = "fujitsu:fi-6130dj:446340"
 sensors = "hardware"
 
-[fi6130.actions.scan_F5]
-# Stapel doppelseitig in Farbe (200 dpi, q70), jede SEITE eine eigene PDF, leere Seiten weg (Laptop 2026-11-29)
-page-loaded = "yes"
-scan = "yes"
-function = "5"
-
 [fi6130.actions.scan_F1]
-# doppelseitig in Farbe (300 dpi, q85) als EINE PDF, Seite 1 oben, leere Seiten nach ~/Scans-blank
+# Farbe, eine PDF
 page-loaded = "yes"
 scan = "yes"
 function = "1"
 
 [fi6130.actions.scan_F2]
-# Scan doppelseitig in Graustufen als EINE PDF, Seite 1 oben, leere Seiten nach ~/Scans-blank (Laptop 2026-11-29: PDF via Pillow)
+# Graustufen, eine PDF
 page-loaded = "yes"
 scan = "yes"
 function = "2"
 
 [fi6130.actions.scan_F3]
-# Stapel doppelseitig in Graustufen (200 dpi, q70), jedes BLATT eine PDF, leere Seiten nach ~/Scans-blank
+# Farbe, jedes BLATT (Vorder- + Rueckseite) eine PDF
 page-loaded = "yes"
 scan = "yes"
 function = "3"
 
 [fi6130.actions.scan_F4]
-# doppelseitig in Farbe (200 dpi, q70) als EINE PDF, Seite 1 oben, leere Seiten nach ~/Scans-blank
+# Graustufen, jedes BLATT (Vorder- + Rueckseite) eine PDF
 page-loaded = "yes"
 scan = "yes"
 function = "4"
 
+[fi6130.actions.scan_F5]
+# Farbe, jede SEITE eine PDF
+page-loaded = "yes"
+scan = "yes"
+function = "5"
+
 [fi6130.actions.scan_F6]
-# Stapel doppelseitig in Farbe (200 dpi, q70), alles in EINER PDF, Seite 1 unten eingelegt (zuletzt gescannt -> wird erste Seite), leere Seiten nach ~/Scans-blank (Laptop 2026-11-29)
+# Graustufen, jede SEITE eine PDF
 page-loaded = "yes"
 scan = "yes"
 function = "6"
 
-[fi6130.actions.scan_F7]
-# Stapel doppelseitig in Farbe (200 dpi, q70), jedes BLATT (Vorder- + Rueckseite) eine PDF, Seite 1 oben, leere Seiten nach ~/Scans-blank (Laptop 2026-11-29)
-page-loaded = "yes"
-scan = "yes"
-function = "7"
-
 [fi6130.commandos]
 
-# Laptop 2026-11-29: alle Funktionen doppelseitig + Leerseiten-Erkennung (einseitige Blaetter -> Rueckseite nach ~/Scans-blank)
-# Papier immer mit Vorderseite nach vorne (lesbar) einlegen
+# 2026-12-03: alle Tasten doppelseitig, 300 dpi / JPEG q85, leere Seiten nach Scans-blank.
+# Stapel normal einlegen: Vorderseite lesbar nach oben, Seite 1 oben (Scanner zieht von unten ein).
+# Ungerade Taste = Farbe, gerade = Graustufen.
 scan_F1 = '[dir]/scan_sides.sh [date] 300 85 single Color'
-
-scan_F3 = '[dir]/scan_sides.sh [date] 200 70 sheets Gray'
-
-scan_F4 = '[dir]/scan_sides.sh [date] 200 70 single Color'
-
-scan_F5 = '[dir]/scan_sides.sh [date]'
-
-scan_F6 = '[dir]/scan_sides.sh [date] 200 70 single-reverse'
-
-scan_F7 = '[dir]/scan_sides.sh [date] 200 70 sheets'
-
 scan_F2 = '[dir]/scan_sides.sh [date] 300 85 single Gray'
+scan_F3 = '[dir]/scan_sides.sh [date] 300 85 sheets Color'
+scan_F4 = '[dir]/scan_sides.sh [date] 300 85 sheets Gray'
+scan_F5 = '[dir]/scan_sides.sh [date] 300 85 sides Color'
+scan_F6 = '[dir]/scan_sides.sh [date] 300 85 sides Gray'
