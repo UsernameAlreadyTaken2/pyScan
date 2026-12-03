@@ -2,6 +2,13 @@
 device = "fujitsu:fi-6130dj:446340"
 sensors = "hardware"
 
+[fi6130.share]
+# "Send to"-Taste (SANE-Sensor "email") statt "Scan": gleiche Funktion wie am Display,
+# zusaetzlich Kopie in den Freigabeordner + ntfy-Link (scan_lib.sh --share)
+button = "email"
+replaces = "scan"
+append = "--share"
+
 [fi6130.actions.scan_F1]
 # Farbe, eine PDF
 page-loaded = "yes"

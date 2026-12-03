@@ -147,5 +147,51 @@ class TestProcess(unittest.TestCase):
             run.assert_not_called()
 
 
+class TestShareButton(unittest.TestCase):
+    """Send to (= "email" sensor) + function N runs the scan_FN command plus --share."""
+
+    def make_scanner(self, share=True):
+        sc = {
+            "device": "fujitsu:fi-6130dj:446340",
+            "sensors": "hardware",
+            "actions": {"scan_F1": {"page-loaded": "yes", "scan": "yes", "function": "1"},
+                        "scan_F2": {"page-loaded": "yes", "scan": "yes", "function": "2"}},
+            "commandos": {"scan_F1": str(pathlib.Path(utils.__file__).resolve().parent) + "/scan_docs.sh [date] --mode color",
+                          "scan_F2": str(pathlib.Path(utils.__file__).resolve().parent) + "/scan_docs.sh [date] --mode gray"},
+        }
+        if share:
+            sc["share"] = {"button": "email", "replaces": "scan", "append": "--share"}
+        return sc
+
+    def run_with(self, sensors, scanner):
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch.object(utils.sub, "run") as run:
+            utils.process(scanner)
+        return [c[0][0][0] for c in run.call_args_list]
+
+    def sensors(self, scan, email, function="2"):
+        return {"page-loaded": {"value": "yes"}, "scan": {"value": scan},
+                "email": {"value": email}, "function": {"value": function}}
+
+    def test_scan_button_runs_plain_command(self):
+        cmds = self.run_with(self.sensors("yes", "no"), self.make_scanner())
+        self.assertEqual(len(cmds), 1)
+        self.assertIn("--mode gray", cmds[0])
+        self.assertNotIn("--share", cmds[0])
+
+    def test_share_button_appends_share(self):
+        cmds = self.run_with(self.sensors("no", "yes"), self.make_scanner())
+        self.assertEqual(len(cmds), 1)
+        self.assertTrue(cmds[0].endswith("--mode gray --share"))
+
+    def test_both_buttons_run_only_once(self):
+        cmds = self.run_with(self.sensors("yes", "yes"), self.make_scanner())
+        self.assertEqual(len(cmds), 1)
+
+    def test_share_button_ignored_without_share_table(self):
+        cmds = self.run_with(self.sensors("no", "yes"), self.make_scanner(share=False))
+        self.assertEqual(cmds, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

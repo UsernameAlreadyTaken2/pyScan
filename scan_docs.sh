@@ -3,7 +3,7 @@
 # (on the office Pi: paperless consume; default ~/Scans).
 # Load the stack face up (readable), page 1 on top.
 USAGE='usage: scan_docs.sh <name> [--dpi 300] [--quality 85] [--layout single|sheets|sides]
-                   [--mode color|gray] [--format pdf|jpg|png] [--out DIR] [--keep-blank] [--crop]
+                   [--mode color|gray] [--format pdf|jpg|png] [--out DIR] [--keep-blank] [--crop] [--share]
   single = one PDF, sheets = one PDF per sheet, sides = one file per side (jpg/png: sides only)'
 DEFAULT_DPI=300 DEFAULT_QUALITY=85 DEFAULT_LAYOUT=single DEFAULT_MODE=color DEFAULT_FORMAT=pdf DEFAULT_CROP=no
 DEFAULT_OUT="${PYSCAN_OUT:-$HOME/Scans}"

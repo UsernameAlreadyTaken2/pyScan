@@ -102,6 +102,19 @@ def check_devices():
     return proc.stdout.split("\n")
 
 
+def _trigger_sets(action, share):
+    """Yield (triggers, extra_args) for one action: the action as written, and - when
+    devices.toml has a [<scanner>.share] table - the same action fired by the share button
+    (e.g. "email" = "Send to" on the fi-6130) instead of the scan button, with extra args
+    appended to the command (e.g. "--share")."""
+    yield dict(action), ""
+    if share:
+        replaces, button = share.get("replaces", "scan"), share["button"]
+        if replaces in action:
+            alt = {(button if k == replaces else k): v for k, v in action.items()}
+            yield alt, " " + share.get("append", "").strip()
+
+
 def process(scanner):
     status = check(scanner)
 
@@ -110,23 +123,27 @@ def process(scanner):
     if not isinstance(status, dict):
         return
 
+    script_dir = str(pathlib.Path(__file__).resolve().parent) + "/"
     try:
         for action_name, action in scanner["actions"].items():
+            for triggers, extra in _trigger_sets(action, scanner.get("share")):
 
-            matching_triggers = [
-                (status.get(key) or {}).get("value") == value
-                for key, value in action.items()
-            ]
+                matching_triggers = [
+                    (status.get(key) or {}).get("value") == value
+                    for key, value in triggers.items()
+                ]
+                if not (matching_triggers and all(matching_triggers)):
+                    continue
 
-            if matching_triggers and all(matching_triggers):
-                action_commando = _expand(scanner["commandos"][action_name])
-                print(f'action {action_name}: run {action_commando}')
+                action_commando = _expand(scanner["commandos"][action_name]) + extra.rstrip()
+                print(f'action {action_name}{" (share)" if extra else ""}: run {action_commando}')
 
-                if action_commando.startswith(("scanimage", str(pathlib.Path(__file__).resolve().parent) + "/")):
+                if action_commando.startswith(("scanimage", script_dir)):
                     # run() blocks until the whole ADF stack is scanned, which
                     # also debounces the 1-second poll loop (no overlapping scans
                     # while paper is still loaded / the button still pressed).
                     sub.run([action_commando], shell=True)
+                break  # one press = one run, even if both buttons read "yes"
 
     except Exception as e:
         # print(status)

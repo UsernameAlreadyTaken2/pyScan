@@ -5,7 +5,7 @@
 # Deliberately ignores $PYSCAN_OUT (that is paperless consume on the office Pi):
 # output goes to $PYSCAN_PHOTO_OUT, default ~/Scans-Fotos.
 USAGE='usage: scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
-                     [--mode color|gray] [--format jpg|png|pdf] [--out DIR] [--keep-blank] [--no-crop]
+                     [--mode color|gray] [--format jpg|png|pdf] [--out DIR] [--keep-blank] [--no-crop] [--share]
   sides = one file per side (default; also keeps memory low at 600 dpi); jpg/png need sides'
 DEFAULT_DPI=600 DEFAULT_QUALITY=95 DEFAULT_LAYOUT=sides DEFAULT_MODE=color DEFAULT_FORMAT=jpg DEFAULT_CROP=yes
 DEFAULT_OUT="${PYSCAN_PHOTO_OUT:-$HOME/Scans-Fotos}"
