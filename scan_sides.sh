@@ -7,12 +7,13 @@
 # Every sheet is scanned on both sides; nearly blank sides (under 1% clearly dark pixels: empty
 # backs, bare address sheets) go to ${PYSCAN_BLANK_OUT:-~/Scans-blank}/<name>_sideNNN.pdf
 # (NNN = position in reading order) instead of the main folder; PYSCAN_KEEP_BLANK=1 keeps them all.
-# Usage: scan_sides.sh <name> [dpi=300] [jpeg-quality=85] [single|sheets|sides] [Color|Gray]
+# Usage: scan_sides.sh <name> [dpi=300] [jpeg-quality=85] [single|sheets|sides] [Color|Gray] [output-dir]
+#   output-dir overrides ${PYSCAN_OUT:-~/Scans} for this call (e.g. photos that must not go to paperless)
 #   'single': all kept sides in one ${PYSCAN_OUT:-~/Scans}/<name>.pdf
 #   'sheets': one PDF per SHEET (front + back), <name>_NNN.pdf; a blank back is left out (1-page PDF)
 #   'sides':  one PDF per kept side, <name>_NNN.pdf
 set -euo pipefail
-dest="${PYSCAN_OUT:-$HOME/Scans}"; mkdir -p "$dest"
+dest="${6:-${PYSCAN_OUT:-$HOME/Scans}}"; mkdir -p "$dest"
 blankdest="${PYSCAN_BLANK_OUT:-$HOME/Scans-blank}"; mkdir -p "$blankdest"
 dpi="${2:-300}"; quality="${3:-85}"; layout="${4:-single}"; mode="${5:-Color}"
 tmp=$(mktemp -d "$(dirname "$(readlink -f "$0")")/tmp.XXXXXX")
