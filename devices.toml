@@ -38,14 +38,21 @@ page-loaded = "yes"
 scan = "yes"
 function = "6"
 
+[fi6130.actions.scan_F7]
+# Fotoqualitaet: Farbe, 600 dpi / q95, jede SEITE eine PDF
+page-loaded = "yes"
+scan = "yes"
+function = "7"
+
 [fi6130.commandos]
 
 # 2026-12-03: alle Tasten doppelseitig, 300 dpi / JPEG q85, leere Seiten nach Scans-blank.
 # Stapel normal einlegen: Vorderseite lesbar nach oben, Seite 1 oben (Scanner zieht von unten ein).
-# Ungerade Taste = Farbe, gerade = Graustufen.
+# Ungerade Taste = Farbe, gerade = Graustufen. F7 = Fotoqualitaet (600 dpi, q95, jede Seite eine PDF).
 scan_F1 = '[dir]/scan_sides.sh [date] 300 85 single Color'
 scan_F2 = '[dir]/scan_sides.sh [date] 300 85 single Gray'
 scan_F3 = '[dir]/scan_sides.sh [date] 300 85 sheets Color'
 scan_F4 = '[dir]/scan_sides.sh [date] 300 85 sheets Gray'
 scan_F5 = '[dir]/scan_sides.sh [date] 300 85 sides Color'
 scan_F6 = '[dir]/scan_sides.sh [date] 300 85 sides Gray'
+scan_F7 = '[dir]/scan_sides.sh [date] 600 95 sides Color'
