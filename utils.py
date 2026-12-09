@@ -115,6 +115,20 @@ def _trigger_sets(action, share):
             yield alt, " " + share.get("append", "").strip()
 
 
+def _value(status, key):
+    return (status.get(key) or {}).get("value")
+
+
+def _log_unmatched_press(status, scanner):
+    """A button (scan, or the share button) pressed with paper loaded but no action fits, e.g.
+    the panel on C (= function 10) with no scan_F10 in devices.toml: say so instead of doing
+    nothing silently."""
+    buttons = ["scan"] + ([scanner["share"]["button"]] if scanner.get("share") else [])
+    pressed = [b for b in buttons if _value(status, b) == "yes"]
+    if pressed and _value(status, "page-loaded") == "yes":
+        print(f'no action for function {_value(status, "function")} ({"+".join(pressed)} pressed)')
+
+
 def process(scanner):
     status = check(scanner)
 
@@ -125,6 +139,7 @@ def process(scanner):
 
     script_dir = str(pathlib.Path(__file__).resolve().parent) + "/"
     try:
+        matched = False
         for action_name, action in scanner["actions"].items():
             for triggers, extra in _trigger_sets(action, scanner.get("share")):
 
@@ -143,7 +158,11 @@ def process(scanner):
                     # also debounces the 1-second poll loop (no overlapping scans
                     # while paper is still loaded / the button still pressed).
                     sub.run([action_commando], shell=True)
+                matched = True
                 break  # one press = one run, even if both buttons read "yes"
+
+        if not matched:
+            _log_unmatched_press(status, scanner)
 
     except Exception as e:
         # print(status)

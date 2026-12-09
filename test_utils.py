@@ -146,6 +146,26 @@ class TestProcess(unittest.TestCase):
                 utils.process(self.make_scanner())
             run.assert_not_called()
 
+    def test_logs_press_without_action(self):
+        # panel on C = function 10, nothing configured: log it instead of staying silent
+        line = utils.line_to_dict("--function <int> [10] [hardware]")
+        self.assertEqual(line["value"], "10")
+        sensors = {"page-loaded": {"value": "yes"}, "scan": {"value": "yes"}, "function": line}
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch.object(utils.sub, "run") as run, \
+             mock.patch("builtins.print") as out:
+            utils.process(self.make_scanner())
+        run.assert_not_called()
+        out.assert_called_once_with("no action for function 10 (scan pressed)")
+
+    def test_quiet_when_nothing_pressed(self):
+        # the 1 s poll must not log every second just because paper lies in the feeder
+        sensors = {"page-loaded": {"value": "yes"}, "scan": {"value": "no"}, "function": {"value": "10"}}
+        with mock.patch.object(utils, "check", return_value=sensors), \
+             mock.patch("builtins.print") as out:
+            utils.process(self.make_scanner())
+        out.assert_not_called()
+
 
 class TestShareButton(unittest.TestCase):
     """Send to (= "email" sensor) + function N runs the scan_FN command plus --share."""
