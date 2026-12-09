@@ -167,6 +167,29 @@ class TestProcess(unittest.TestCase):
         out.assert_not_called()
 
 
+class TestInitScanner(unittest.TestCase):
+    scanner = {"device": "fujitsu:fi-6130dj:446340", "init": "--sleeptimer 60"}
+
+    def test_sends_init_options_without_scanning(self):
+        with mock.patch.object(utils.sub, "run", return_value=fake_proc()) as run, \
+             mock.patch("builtins.print"):
+            self.assertTrue(utils.init_scanner(self.scanner))
+        self.assertEqual(run.call_args[0][0][0],
+                         "scanimage -d fujitsu:fi-6130dj:446340 --sleeptimer 60 -n")
+
+    def test_retries_busy_device_then_gives_up(self):
+        busy = fake_proc(stderr="Device busy", returncode=1)
+        with mock.patch.object(utils.sub, "run", return_value=busy) as run, \
+             mock.patch.object(utils.time, "sleep"), mock.patch("builtins.print"):
+            self.assertFalse(utils.init_scanner(self.scanner))
+        self.assertEqual(run.call_count, 3)
+
+    def test_nothing_to_do_without_init(self):
+        with mock.patch.object(utils.sub, "run") as run:
+            self.assertTrue(utils.init_scanner({"device": "x"}))
+        run.assert_not_called()
+
+
 class TestShareButton(unittest.TestCase):
     """Send to (= "email" sensor) + function N runs the scan_FN command plus --share."""
 

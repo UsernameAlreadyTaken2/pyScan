@@ -3,6 +3,7 @@ from subprocess import PIPE
 
 import re
 import pathlib
+import time
 from datetime import datetime
 
 
@@ -22,6 +23,24 @@ def get_all_scanners():
         return []
 
     return [d for d in proc.stdout.split("\n") if d.strip()]
+
+
+def init_scanner(scanner: dict) -> bool:
+    """Send the settings from devices.toml "init" (e.g. "--sleeptimer 60") once when the scanner
+    appears. scanimage -n sets the options and exits without scanning. Retried a few times:
+    pyScan's own poll may hold the device for a moment."""
+    opts = scanner.get("init")
+    if not opts:
+        return True
+    for _ in range(3):
+        proc = sub.run([f'scanimage -d {scanner["device"]} {opts} -n'],
+                       capture_output=True, text=True, shell=True)
+        if proc.returncode == 0:
+            print(f'init {scanner["device"]}: {opts}')
+            return True
+        time.sleep(1)
+    print(f'init {scanner["device"]} failed: {proc.stderr.strip()}')
+    return False
 
 
 def line_to_dict(x: str):

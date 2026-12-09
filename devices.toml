@@ -1,6 +1,10 @@
 [fi6130]
 device = "fujitsu:fi-6130dj:446340"
 sensors = "hardware"
+# sent once each time the scanner appears (scanimage -n): power-save only after 60 min (max).
+# Waking from power-save leaves the fi-6130 on USB but unreachable for SANE (buttons dead,
+# only switching it off and on helps), so it should rarely get there.
+init = "--sleeptimer 60"
 
 [fi6130.share]
 # "Send to"-Taste (SANE-Sensor "email") statt "Scan": gleiche Funktion wie am Display,

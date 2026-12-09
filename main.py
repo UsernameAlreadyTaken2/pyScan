@@ -4,7 +4,7 @@ import pathlib
 import tomlkit
 import time
 
-from utils import get_all_scanners, process
+from utils import get_all_scanners, init_scanner, process
 
 if __name__ == "__main__":
     # todo: argparse devices.toml
@@ -21,12 +21,21 @@ if __name__ == "__main__":
     # Poll forever. A transient error in one iteration (scanner unplugged,
     # scanimage hiccup) is logged and skipped - it must not kill the daemon.
     try:
+        initialized = set()  # devices whose "init" settings were sent since they appeared
         while True:
             try:
                 avail = get_all_scanners()
                 for scanner in devices.values():
-                    if isinstance(scanner, dict) and scanner.get("device") in avail:
-                        process(scanner)
+                    if not isinstance(scanner, dict):
+                        continue
+                    dev = scanner.get("device")
+                    if dev not in avail:
+                        initialized.discard(dev)  # gone (switched off): send init again next time
+                        continue
+                    if dev not in initialized:
+                        init_scanner(scanner)  # failure is logged; scanning still works
+                        initialized.add(dev)
+                    process(scanner)
             except Exception as e:
                 print(f"loop error: {e}")
 
