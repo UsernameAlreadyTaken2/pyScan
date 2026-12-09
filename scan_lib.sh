@@ -3,6 +3,10 @@
 # DEFAULT_CROP (yes|no), DEFAULT_OUT and USAGE.
 # Scans the whole ADF stack duplex (both sides always; blank sides are sorted out afterwards)
 # and hands the raw pages to pages.py.
+# OCR offload: with PYSCAN_REMOTE (user@notebook) set and the notebook answering a ping, the finished
+# PDFs go there for OCR (remote_job.sh) and come back with a text layer (receive_job.sh), so paperless
+# skips its slow OCR. Notebook off/asleep/failing -> the PDFs go on unchanged, paperless OCRs them.
+# Only for PDFs and only where the calling script sets DEFAULT_OCR=yes (documents, not photos).
 # --share additionally copies the result to ${PYSCAN_SHARE_DIR:-~/Scans-share}/<name>/ and, when
 # PYSCAN_NTFY_URL is set, pushes a link (${PYSCAN_SHARE_URL}/<name>/...) via ntfy.
 set -euo pipefail
@@ -11,7 +15,7 @@ here="$(dirname "$(readlink -f "$0")")"
 die() { echo "$(basename "$0"): $*" >&2; echo "$USAGE" >&2; exit 2; }
 
 name="" dpi="$DEFAULT_DPI" quality="$DEFAULT_QUALITY" layout="$DEFAULT_LAYOUT" mode="$DEFAULT_MODE"
-fmt="$DEFAULT_FORMAT" out="$DEFAULT_OUT" keep_blank="" crop="$DEFAULT_CROP" share=""
+fmt="$DEFAULT_FORMAT" out="$DEFAULT_OUT" keep_blank="" crop="$DEFAULT_CROP" share="" ocr="${DEFAULT_OCR:-no}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --dpi)        dpi="${2:?}"; shift 2 ;;
@@ -24,6 +28,8 @@ while [ $# -gt 0 ]; do
     --crop)       crop=yes; shift ;;
     --no-crop)    crop=no; shift ;;
     --share)      share=yes; shift ;;
+    --ocr)        ocr=yes; shift ;;
+    --no-ocr)     ocr=no; shift ;;
     -h|--help)    echo "$USAGE"; exit 0 ;;
     -*)           die "unknown option $1" ;;
     *)            [ -z "$name" ] || die "only one name allowed (got '$name' and '$1')"; name="$1"; shift ;;
@@ -54,6 +60,23 @@ python3 "$here/pages.py" --in "$tmp" --name "$name" --out "$tmp/out" --blank-out
 shopt -s nullglob
 files=("$tmp"/out/*)
 [ ${#files[@]} -gt 0 ] || { echo "nothing kept (all sides blank)"; exit 0; }
+
+remote="${PYSCAN_REMOTE:-}"
+if [ "$ocr" = yes ] && [ "$fmt" = pdf ] && [ -n "$remote" ] && ping -c1 -W1 "${remote#*@}" >/dev/null 2>&1; then
+  echo "notebook ${remote#*@} answers: OCR there"
+  # the notebook pushes the OCR'd files into $tmp/remote/out (receive_job.sh) before this ssh returns
+  if (cd "$tmp/out" && tar -cf - -- *.pdf) | \
+       timeout 900 ssh -i "${PYSCAN_REMOTE_KEY:-$HOME/.ssh/pyscan_notebook}" -o IdentitiesOnly=yes \
+         -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+         "$remote" "$(basename "$tmp")" \
+     && [ -e "$tmp/remote/.complete" ] \
+     && [ "$(ls "$tmp"/remote/out/*.pdf 2>/dev/null | wc -l)" -eq ${#files[@]} ]; then
+    mv -f "$tmp"/remote/out/*.pdf "$tmp/out/"
+    echo "OCR'd ${#files[@]} file(s) on the notebook"
+  else
+    echo "notebook OCR failed: sending the files without text, paperless does the OCR" >&2
+  fi
+fi
 
 if [ -n "$share" ]; then
   share_dir="${PYSCAN_SHARE_DIR:-$HOME/Scans-share}/$name"
