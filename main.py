@@ -4,7 +4,7 @@ import pathlib
 import tomlkit
 import time
 
-from utils import get_all_scanners, init_scanner, process
+from utils import get_all_scanners, init_scanner, notify_remote_prepare, process
 
 if __name__ == "__main__":
     # todo: argparse devices.toml
@@ -34,6 +34,7 @@ if __name__ == "__main__":
                         continue
                     if dev not in initialized:
                         init_scanner(scanner)  # failure is logged; scanning still works
+                        notify_remote_prepare()  # OCR notebook: notification + RAM check, async
                         initialized.add(dev)
                     process(scanner)
             except Exception as e:

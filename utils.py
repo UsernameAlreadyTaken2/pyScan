@@ -4,6 +4,8 @@ from subprocess import PIPE
 import re
 import pathlib
 import time
+import os
+import threading
 from datetime import datetime
 
 
@@ -41,6 +43,29 @@ def init_scanner(scanner: dict) -> bool:
         time.sleep(1)
     print(f'init {scanner["device"]} failed: {proc.stderr.strip()}')
     return False
+
+
+def notify_remote_prepare():
+    """Scanner just appeared: tell the OCR notebook (PYSCAN_REMOTE) to get ready - it shows a
+    desktop notification and warns if it is short on RAM. Fire-and-forget in a thread with a
+    short timeout: an absent or sleeping notebook must never delay scanning."""
+    remote = os.environ.get("PYSCAN_REMOTE")
+    if not remote:
+        return None
+    key = os.environ.get("PYSCAN_REMOTE_KEY", os.path.expanduser("~/.ssh/pyscan_notebook"))
+    cmd = ["ssh", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+           "-o", "ConnectTimeout=3", remote, "prepare"]
+
+    def run():
+        try:
+            proc = sub.run(cmd, capture_output=True, text=True, timeout=15, stdin=sub.DEVNULL)
+            print(f"notebook prepare: {(proc.stdout or proc.stderr).strip() or proc.returncode}")
+        except Exception as e:  # timeout, ssh missing, ...
+            print(f"notebook prepare failed: {e}")
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
 
 
 def line_to_dict(x: str):

@@ -190,6 +190,33 @@ class TestInitScanner(unittest.TestCase):
         run.assert_not_called()
 
 
+class TestNotifyRemotePrepare(unittest.TestCase):
+    def test_nothing_without_remote(self):
+        with mock.patch.dict(utils.os.environ, {}, clear=True), \
+             mock.patch.object(utils.sub, "run") as run:
+            self.assertIsNone(utils.notify_remote_prepare())
+        run.assert_not_called()
+
+    def test_sends_prepare_to_notebook(self):
+        env = {"PYSCAN_REMOTE": "bo@192.168.20.48", "PYSCAN_REMOTE_KEY": "/k"}
+        with mock.patch.dict(utils.os.environ, env, clear=True), \
+             mock.patch.object(utils.sub, "run", return_value=fake_proc(stdout="ready")) as run, \
+             mock.patch("builtins.print"):
+            utils.notify_remote_prepare().join(5)
+        cmd = run.call_args[0][0]
+        self.assertEqual(cmd[-2:], ["bo@192.168.20.48", "prepare"])
+        self.assertIn("/k", cmd)
+        self.assertIn("ConnectTimeout=3", cmd)
+
+    def test_unreachable_notebook_is_only_logged(self):
+        env = {"PYSCAN_REMOTE": "bo@192.168.20.48"}
+        with mock.patch.dict(utils.os.environ, env, clear=True), \
+             mock.patch.object(utils.sub, "run", side_effect=utils.sub.TimeoutExpired("ssh", 15)), \
+             mock.patch("builtins.print") as pr:
+            utils.notify_remote_prepare().join(5)
+        self.assertIn("failed", pr.call_args[0][0])
+
+
 class TestShareButton(unittest.TestCase):
     """Send to (= "email" sensor) + function N runs the scan_FN command plus --share."""
 
