@@ -51,6 +51,14 @@ trap 'rm -rf "$tmp"' EXIT
 # scanimage 1.2.x's own PDF writer garbles pages, so scan to PNM and let pages.py build the PDFs
 scanimage --progress --format=pnm --source="ADF Duplex" --batch="$tmp/p%03d.pnm" \
   --page-width=210 --page-height=297 --resolution="$dpi" --mode="$sane_mode" || true   # non-zero when the ADF runs empty
+
+# The feed is done. Everything after this (pages.py, notebook OCR, moving the files) runs in the
+# background: main.py waits for this script, and it must poll the buttons again for the next batch.
+# The background part owns $tmp now and removes it itself; its output still goes to the journal.
+# (pyscan.service has KillMode=process, so switching the scanner off does not kill it either.)
+trap - EXIT
+(
+trap 'rm -rf "$tmp"' EXIT
 # pages.py writes into $tmp/out first: the share copy is made before the result reaches $out
 # (paperless grabs files from its consume folder within seconds). Same filesystem -> mv is atomic.
 mkdir "$tmp/out"
@@ -99,3 +107,4 @@ if [ -n "$share" ] && [ -n "${PYSCAN_NTFY_URL:-}" ]; then
     -d "${#files[@]} Datei(en) bereit: $link" "$PYSCAN_NTFY_URL" \
     && echo "ntfy sent: $link" || echo "ntfy failed (scan is saved anyway)" >&2
 fi
+) </dev/null &
