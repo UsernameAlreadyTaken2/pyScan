@@ -15,6 +15,8 @@ Layouts:
   sides   one file per kept side, <name>_NNN.<ext>
 
 --format pdf (default), jpg or png; jpg/png hold one page each, so they need --layout sides.
+--gamma brightens dark and mid tones of each kept side (> 1 brighter, 1 = unchanged) while white
+stays white; scan_images.sh uses 1.3 so dark photos are not murky. Blank sides are never changed.
 --crop trims each kept side to the paper (photos on the grey scanner backing); blank
 sides are never cropped. Blank detection only looks at the paper, not at the backing.
 """
@@ -85,6 +87,14 @@ def crop_to_content(im, dpi):
                     min(im.width, x1 * f + m), min(im.height, y1 * f + m)))
 
 
+def apply_gamma(im, gamma):
+    """Lift dark/mid tones: out = 255 * (in/255) ** (1/gamma). Black and white stay put."""
+    if gamma == 1.0:
+        return im
+    lut = [round(255 * (v / 255) ** (1 / gamma)) for v in range(256)]
+    return im.point(lut * len(im.getbands()))
+
+
 def save_pdf(images, tmp, target, dpi, quality):
     # write in the temp dir first, then move: the consume folder never sees half a file
     part = f"{tmp}/part.pdf"
@@ -117,6 +127,7 @@ def main():
     ap.add_argument("--format", choices=["pdf", "jpg", "png"], default="pdf")
     ap.add_argument("--keep-blank", action="store_true")
     ap.add_argument("--crop", action="store_true", help="trim each kept side to its content")
+    ap.add_argument("--gamma", type=float, default=1.0, help="> 1 brightens dark/mid tones (photos: 1.3)")
     a = ap.parse_args()
     if a.format != "pdf" and a.layout != "sides":
         ap.error(f"--format {a.format} holds one page per file: needs --layout sides")
@@ -137,6 +148,7 @@ def main():
             continue
         if a.crop:
             im = im.crop(paper) if paper else crop_to_content(im, a.dpi)
+        im = apply_gamma(im, a.gamma)
         if a.layout == "sides":  # write right away: keeps memory low at high dpi
             kept.append(None)
             save_page(im, a.tmp, f"{a.out}/{a.name}_{len(kept):03d}", a.format, a.dpi, a.quality)

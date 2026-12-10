@@ -1,6 +1,6 @@
 # Shared part of scan_docs.sh and scan_images.sh (sourced, not run directly).
 # The calling script sets DEFAULT_DPI, DEFAULT_QUALITY, DEFAULT_LAYOUT, DEFAULT_MODE, DEFAULT_FORMAT,
-# DEFAULT_CROP (yes|no), DEFAULT_OUT and USAGE.
+# DEFAULT_CROP (yes|no), DEFAULT_OUT and USAGE (optional: DEFAULT_GAMMA, DEFAULT_OCR).
 # Scans the whole ADF stack duplex (both sides always; blank sides are sorted out afterwards)
 # and hands the raw pages to pages.py.
 # OCR offload: with PYSCAN_REMOTE (user@notebook) set and the notebook answering a ping, the finished
@@ -15,7 +15,7 @@ here="$(dirname "$(readlink -f "$0")")"
 die() { echo "$(basename "$0"): $*" >&2; echo "$USAGE" >&2; exit 2; }
 
 name="" dpi="$DEFAULT_DPI" quality="$DEFAULT_QUALITY" layout="$DEFAULT_LAYOUT" mode="$DEFAULT_MODE"
-fmt="$DEFAULT_FORMAT" out="$DEFAULT_OUT" keep_blank="" crop="$DEFAULT_CROP" share="" ocr="${DEFAULT_OCR:-no}"
+fmt="$DEFAULT_FORMAT" out="$DEFAULT_OUT" keep_blank="" crop="$DEFAULT_CROP" share="" ocr="${DEFAULT_OCR:-no}" gamma="${DEFAULT_GAMMA:-1.0}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --dpi)        dpi="${2:?}"; shift 2 ;;
@@ -28,6 +28,7 @@ while [ $# -gt 0 ]; do
     --crop)       crop=yes; shift ;;
     --no-crop)    crop=no; shift ;;
     --share)      share=yes; shift ;;
+    --gamma)      gamma="${2:?}"; shift 2 ;;
     --ocr)        ocr=yes; shift ;;
     --no-ocr)     ocr=no; shift ;;
     -h|--help)    echo "$USAGE"; exit 0 ;;
@@ -38,6 +39,7 @@ done
 [ -n "$name" ]                                        || die "name missing"
 [[ "$dpi" =~ ^[0-9]+$ ]] && [ "$dpi" -ge 50 ] && [ "$dpi" -le 600 ] || die "--dpi must be 50..600"
 [[ "$quality" =~ ^[0-9]+$ ]] && [ "$quality" -ge 1 ] && [ "$quality" -le 100 ] || die "--quality must be 1..100"
+[[ "$gamma" =~ ^[0-9](\.[0-9]+)?$ ]] && awk -v g="$gamma" 'BEGIN{exit !(g>=0.5 && g<=3)}' || die "--gamma must be 0.5..3 (1 = unchanged)"
 case "$layout" in single|sheets|sides) ;; *) die "--layout must be single, sheets or sides" ;; esac
 case "$fmt" in pdf) ;; jpg|png) [ "$layout" = sides ] || die "--format $fmt holds one page per file: needs --layout sides" ;;
   *) die "--format must be pdf, jpg or png" ;; esac
@@ -63,7 +65,7 @@ trap 'rm -rf "$tmp"' EXIT
 # (paperless grabs files from its consume folder within seconds). Same filesystem -> mv is atomic.
 mkdir "$tmp/out"
 python3 "$here/pages.py" --in "$tmp" --name "$name" --out "$tmp/out" --blank-out "$blank_out" \
-  --layout "$layout" --mode "$mode" --dpi "$dpi" --quality "$quality" --format "$fmt" $keep_blank \
+  --layout "$layout" --mode "$mode" --dpi "$dpi" --quality "$quality" --format "$fmt" --gamma "$gamma" $keep_blank \
   $([ "$crop" = yes ] && echo --crop)
 shopt -s nullglob
 files=("$tmp"/out/*)
