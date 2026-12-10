@@ -1,6 +1,6 @@
 #!/bin/bash
 # PI side of the OCR offload: forced command for the notebook's push key in ~/.ssh/authorized_keys
-#   restrict,command="/home/pi/pyScan/receive_job.sh" ssh-ed25519 AAAA... pyscan-push@notebook
+#   restrict,command="/home/<user>/pyScan/receive_job.sh" ssh-ed25519 AAAA... pyscan-push@notebook
 # Takes the OCR'd PDFs (tar of out/) from remote_job.sh on stdin and unpacks them into
 # <tmp>/remote/ of the waiting scan_lib.sh; the name of that tmp folder is the only argument.
 set -euo pipefail

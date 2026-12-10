@@ -1,6 +1,6 @@
 #!/bin/bash
 # Scan DOCUMENTS from the ADF: duplex, blank sides sorted out, PDFs to $PYSCAN_OUT
-# (on the office Pi: paperless consume; default ~/Scans).
+# (e.g. a paperless consume folder; default ~/Scans).
 # Load the stack face up (readable), page 1 on top.
 USAGE='usage: scan_docs.sh <name> [--dpi 300] [--quality 85] [--layout single|sheets|sides]
                    [--mode color|gray] [--format pdf|jpg|png] [--out DIR] [--keep-blank] [--crop] [--share] [--no-ocr] [--gamma 1.0]

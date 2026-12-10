@@ -2,7 +2,7 @@
 # Scan PHOTOS / images from the ADF in high quality: duplex, blank backs sorted out,
 # one JPG per side by default (--format png for lossless, pdf for PDFs), each trimmed to the
 # photo itself (white scanner backing cut away; --no-crop keeps the full page).
-# Deliberately ignores $PYSCAN_OUT (that is paperless consume on the office Pi):
+# Deliberately ignores $PYSCAN_OUT (often a paperless consume folder):
 # output goes to $PYSCAN_PHOTO_OUT, default ~/Scans-Fotos.
 USAGE='usage: scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
                      [--mode color|gray] [--format jpg|png|pdf] [--out DIR] [--keep-blank] [--no-crop] [--share] [--gamma 1.3]

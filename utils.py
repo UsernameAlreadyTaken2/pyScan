@@ -45,6 +45,18 @@ def init_scanner(scanner: dict) -> bool:
     return False
 
 
+def resolve_devices(devices) -> None:
+    """A scanner table without "device" (or with an empty one) uses $SANE_DEFAULT_DEVICE,
+    so devices.toml carries no serial number and works for any scanner of the same model."""
+    default = os.environ.get("SANE_DEFAULT_DEVICE", "")
+    for scanner in devices.values():
+        if isinstance(scanner, dict) and not scanner.get("device"):
+            if not default:
+                raise SystemExit("devices.toml: no device and SANE_DEFAULT_DEVICE not set "
+                                 "(see scanimage -L)")
+            scanner["device"] = default
+
+
 def notify_remote_prepare():
     """Scanner just appeared: tell the OCR notebook (PYSCAN_REMOTE) to get ready - it shows a
     desktop notification and warns if it is short on RAM. Fire-and-forget in a thread with a

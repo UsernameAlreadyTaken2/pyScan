@@ -4,7 +4,7 @@ import pathlib
 import tomlkit
 import time
 
-from utils import get_all_scanners, init_scanner, notify_remote_prepare, process
+from utils import get_all_scanners, init_scanner, notify_remote_prepare, process, resolve_devices
 
 if __name__ == "__main__":
     # todo: argparse devices.toml
@@ -16,6 +16,7 @@ if __name__ == "__main__":
     # LIST OF DEVICES
     with open(devices_toml, "r") as devices_file:
         devices = tomlkit.load(devices_file)
+    resolve_devices(devices)  # empty device -> $SANE_DEFAULT_DEVICE
     print(devices)
 
     # Poll forever. A transient error in one iteration (scanner unplugged,

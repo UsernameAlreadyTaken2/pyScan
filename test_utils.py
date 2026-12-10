@@ -18,7 +18,7 @@ def fake_proc(stdout="", stderr="", returncode=0):
 
 # Representative `scanimage -d <dev> -A` sensor lines for an fi-6130.
 AOPTS = """
-Options specific to device `fujitsu:fi-6130dj:446340':
+Options specific to device `fujitsu:fi-6130dj:123456':
   Sensors and Buttons:
     --page-loaded[=(yes|no)] [no] [hardware]
     --function 0..15 [1] [hardware]
@@ -85,7 +85,7 @@ class TestGetAllScanners(unittest.TestCase):
 
 
 class TestCheck(unittest.TestCase):
-    scanner = {"device": "fujitsu:fi-6130dj:446340", "sensors": "hardware"}
+    scanner = {"device": "fujitsu:fi-6130dj:123456", "sensors": "hardware"}
 
     def test_builds_sensor_dict_despite_stderr(self):
         with mock.patch.object(utils.sub, "run",
@@ -107,7 +107,7 @@ class TestCheck(unittest.TestCase):
 class TestProcess(unittest.TestCase):
     def make_scanner(self):
         return {
-            "device": "fujitsu:fi-6130dj:446340",
+            "device": "fujitsu:fi-6130dj:123456",
             "sensors": "hardware",
             "actions": {"scan_F1": {"page-loaded": "yes", "function": "1"}},
             "commandos": {"scan_F1": 'scanimage --batch="/consume/[date].pdf"'},
@@ -168,14 +168,14 @@ class TestProcess(unittest.TestCase):
 
 
 class TestInitScanner(unittest.TestCase):
-    scanner = {"device": "fujitsu:fi-6130dj:446340", "init": "--sleeptimer 60"}
+    scanner = {"device": "fujitsu:fi-6130dj:123456", "init": "--sleeptimer 60"}
 
     def test_sends_init_options_without_scanning(self):
         with mock.patch.object(utils.sub, "run", return_value=fake_proc()) as run, \
              mock.patch("builtins.print"):
             self.assertTrue(utils.init_scanner(self.scanner))
         self.assertEqual(run.call_args[0][0][0],
-                         "scanimage -d fujitsu:fi-6130dj:446340 --sleeptimer 60 -n")
+                         "scanimage -d fujitsu:fi-6130dj:123456 --sleeptimer 60 -n")
 
     def test_retries_busy_device_then_gives_up(self):
         busy = fake_proc(stderr="Device busy", returncode=1)
@@ -190,6 +190,25 @@ class TestInitScanner(unittest.TestCase):
         run.assert_not_called()
 
 
+class TestResolveDevices(unittest.TestCase):
+    def test_empty_device_uses_sane_default(self):
+        devs = {"title": "x", "fi6130": {"device": "", "sensors": "hardware"}}
+        with mock.patch.dict(utils.os.environ, {"SANE_DEFAULT_DEVICE": "fujitsu:fi-6130dj:123456"}):
+            utils.resolve_devices(devs)
+        self.assertEqual(devs["fi6130"]["device"], "fujitsu:fi-6130dj:123456")
+
+    def test_explicit_device_wins(self):
+        devs = {"fi6130": {"device": "fujitsu:other"}}
+        with mock.patch.dict(utils.os.environ, {"SANE_DEFAULT_DEVICE": "fujitsu:fi-6130dj:123456"}):
+            utils.resolve_devices(devs)
+        self.assertEqual(devs["fi6130"]["device"], "fujitsu:other")
+
+    def test_no_device_anywhere_stops(self):
+        with mock.patch.dict(utils.os.environ, {}, clear=True):
+            with self.assertRaises(SystemExit):
+                utils.resolve_devices({"fi6130": {"device": ""}})
+
+
 class TestNotifyRemotePrepare(unittest.TestCase):
     def test_nothing_without_remote(self):
         with mock.patch.dict(utils.os.environ, {}, clear=True), \
@@ -198,18 +217,18 @@ class TestNotifyRemotePrepare(unittest.TestCase):
         run.assert_not_called()
 
     def test_sends_prepare_to_notebook(self):
-        env = {"PYSCAN_REMOTE": "bo@192.168.20.48", "PYSCAN_REMOTE_KEY": "/k"}
+        env = {"PYSCAN_REMOTE": "user@192.0.2.10", "PYSCAN_REMOTE_KEY": "/k"}
         with mock.patch.dict(utils.os.environ, env, clear=True), \
              mock.patch.object(utils.sub, "run", return_value=fake_proc(stdout="ready")) as run, \
              mock.patch("builtins.print"):
             utils.notify_remote_prepare().join(5)
         cmd = run.call_args[0][0]
-        self.assertEqual(cmd[-2:], ["bo@192.168.20.48", "prepare"])
+        self.assertEqual(cmd[-2:], ["user@192.0.2.10", "prepare"])
         self.assertIn("/k", cmd)
         self.assertIn("ConnectTimeout=3", cmd)
 
     def test_unreachable_notebook_is_only_logged(self):
-        env = {"PYSCAN_REMOTE": "bo@192.168.20.48"}
+        env = {"PYSCAN_REMOTE": "user@192.0.2.10"}
         with mock.patch.dict(utils.os.environ, env, clear=True), \
              mock.patch.object(utils.sub, "run", side_effect=utils.sub.TimeoutExpired("ssh", 15)), \
              mock.patch("builtins.print") as pr:
@@ -222,7 +241,7 @@ class TestShareButton(unittest.TestCase):
 
     def make_scanner(self, share=True):
         sc = {
-            "device": "fujitsu:fi-6130dj:446340",
+            "device": "fujitsu:fi-6130dj:123456",
             "sensors": "hardware",
             "actions": {"scan_F1": {"page-loaded": "yes", "scan": "yes", "function": "1"},
                         "scan_F2": {"page-loaded": "yes", "scan": "yes", "function": "2"}},

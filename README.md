@@ -8,7 +8,7 @@ Alle Tasten scannen **beidseitig**. Leere Seiten (leere Rückseiten, fast leere 
 
 **Einlegen:** Stapel ganz normal hinlegen, lesbar nach oben, Seite 1 oben. Der Scanner zieht das unterste Blatt zuerst ein, die Skripte drehen die Reihenfolge wieder richtig herum.
 
-### Dokumente: 300 dpi, nach `PYSCAN_OUT` (office-Pi: Paperless)
+### Dokumente: 300 dpi, nach `PYSCAN_OUT` (z. B. der Consume-Ordner von Paperless)
 
 | Ergebnis             | Farbe  | Graustufen |
 |----------------------|--------|------------|
@@ -33,7 +33,7 @@ Leere Seiten und Zuschnitt: Der fi-6130 scannt hinter dem Papier einen **grauen*
 1. eine Kopie des Ergebnisses nach `~/Scans-share/<name>/`, bevor das Original an sein Ziel geht (Paperless holt Dateien sofort aus dem Consume-Ordner),
 2. einen **ntfy-Push**: Antippen oder „Anzeigen“ öffnet direkt die **erste Datei**. Bei mehreren Dateien öffnet ein zweiter Knopf „Alle N Dateien“ den Ordner.
 
-Die Links funktionieren in jedem Browser, aber **nur im Heimnetz** (`http://192.168.20.21:8091/…`, ohne Passwort). Kopien im Freigabeordner werden nach **14 Tagen** automatisch gelöscht. Die Originale bleiben.
+Die Links funktionieren in jedem Browser, aber **nur im Heimnetz** (`PYSCAN_SHARE_URL`, z. B. `http://<pi>:8091/…`, ohne Passwort). Kopien im Freigabeordner werden nach **14 Tagen** automatisch gelöscht. Die Originale bleiben.
 
 Die Belegung steht in `devices.toml` (`[fi6130.actions.*]` = Auslöser, `[fi6130.commandos]` = Befehl). `[dir]` steht dort für den pyScan-Ordner, `[date]` für einen Zeitstempel als Dateiname. `[fi6130.share]` legt fest, dass der Sensor `email` (= Send to) den Sensor `scan` ersetzt und `--share` an den Befehl angehängt wird.
 
@@ -90,16 +90,16 @@ scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
 | `PYSCAN_PHOTO_OUT`  | `~/Scans-Fotos`   | Ziel für Fotos (`PYSCAN_OUT` gilt hier bewusst nicht) |
 | `PYSCAN_BLANK_OUT`  | `~/Scans-blank`   | Ziel für aussortierte leere Seiten |
 | `PYSCAN_SHARE_DIR`  | `~/Scans-share`   | Freigabeordner für `--share` |
-| `PYSCAN_SHARE_URL`  | –                 | Adresse, unter der der Freigabeordner erreichbar ist (office: `http://192.168.20.21:8091`) |
+| `PYSCAN_SHARE_URL`  | –                 | Adresse, unter der der Freigabeordner erreichbar ist (z. B. `http://<pi>:8091`) |
 | `PYSCAN_NTFY_URL`   | –                 | ntfy-Topic für den Push; ohne diese Variable gibt es keinen Push |
-| `PYSCAN_REMOTE`     | –                 | Notebook für die OCR, z. B. `bo@192.168.20.48` (Kabel); ohne diese Variable keine Auslagerung |
+| `PYSCAN_REMOTE`     | –                 | Notebook für die OCR, z. B. `user@notebook.lan` (am besten per Kabel); ohne diese Variable keine Auslagerung |
 | `PYSCAN_REMOTE_KEY` | `~/.ssh/pyscan_notebook` | ssh-Schlüssel für das Notebook |
 | `SANE_CONFIG_DIR`   | –                 | eigener SANE-Ordner nur mit `fujitsu` (sonst dauert die Suche ~7 s und Tastendrücke gehen verloren) |
-| `SANE_DEFAULT_DEVICE` | –               | `fujitsu:fi-6130dj:446340` |
+| `SANE_DEFAULT_DEVICE` | –               | Scanner, wenn `device` in `devices.toml` leer ist: der volle Name aus `scanimage -L`, z. B. `fujitsu:fi-6130dj:<Seriennummer>` |
 
 ## Betrieb
 
-**office-Pi** (Scanner am USB, Scans nach Paperless):
+**Pi** (Scanner am USB, Scans nach Paperless):
 - systemd-Dienst `/etc/systemd/system/pyscan.service` (User `pi`, `PYSCAN_OUT=~/paperless-ngx/consume`)
 - udev-Regel `/etc/udev/rules.d/90-pyscan.rules` startet den Dienst, sobald sich der Scanner (USB 04c5:114f) meldet. Wird der Scanner ausgeschaltet, stoppt systemd den Dienst (`BindsTo=`).
 - Log: `journalctl -u pyscan -f`

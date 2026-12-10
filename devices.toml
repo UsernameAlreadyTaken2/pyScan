@@ -1,5 +1,6 @@
 [fi6130]
-device = "fujitsu:fi-6130dj:446340"
+# empty = use $SANE_DEFAULT_DEVICE (the full name from scanimage -L, e.g. fujitsu:fi-6130dj:<serial>)
+device = ""
 sensors = "hardware"
 # sent once each time the scanner appears (scanimage -n): power-save only after 60 min (max).
 # Waking from power-save leaves the fi-6130 on USB but unreachable for SANE (buttons dead,

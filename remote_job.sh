@@ -1,6 +1,6 @@
 #!/bin/bash
 # NOTEBOOK side of the OCR offload: forced command for the Pi's key in ~/.ssh/authorized_keys
-#   restrict,command="/home/bo/pyScan/remote_job.sh" ssh-ed25519 AAAA... pyscan@office
+#   restrict,command="/home/<user>/pyScan/remote_job.sh" ssh-ed25519 AAAA... pyscan@pi
 # scan_lib.sh on the Pi pipes the finished PDFs (tar) on stdin; SSH_ORIGINAL_COMMAND is the name of
 # its tmp folder. Every PDF gets a text layer (ocrmypdf, German) and is PUSHED back to the Pi
 # (receive_job.sh there) with the notebook's key ~/.ssh/pyscan_push, so paperless can skip its own
@@ -30,8 +30,9 @@ if [ "$job" = prepare ]; then
   exit 0
 fi
 [[ "$job" =~ ^tmp\.[A-Za-z0-9]{6}$ ]] || die "bad job '$job'"
-# push back to the Pi that called (its address as sshd saw it); PYSCAN_PUSH overrides for tests
-push="${PYSCAN_PUSH:-pi@${SSH_CLIENT%% *}}"
+# push back to the Pi that called (its address as sshd saw it; user PYSCAN_PUSH_USER, default pi);
+# PYSCAN_PUSH (user@host) overrides both, e.g. for tests
+push="${PYSCAN_PUSH:-${PYSCAN_PUSH_USER:-pi}@${SSH_CLIENT%% *}}"
 
 mkdir -p "$HOME/.cache/pyscan-jobs"
 w=$(mktemp -d "$HOME/.cache/pyscan-jobs/job.XXXXXX")
