@@ -108,7 +108,7 @@ scan_images.sh <name> [--dpi 600] [--quality 95] [--layout sides|single|sheets]
 - Freigabe: `pyscan-share.service` stellt `~/Scans-share` auf Port **8091** bereit (`python3 -m http.server`, nur LAN). Die Regel `/etc/tmpfiles.d/pyscan-share.conf` löscht dort alles, was älter als 14 Tage ist; das tägliche Aufräumen von systemd setzt sie um.
 - Push über den eigenen ntfy-Server auf dem Pi (Port 8090)
 
-**Laptop** (abgeschaltet; nur falls der Scanner dort angeschlossen wird, Scans nach `~/Scans`):
+**Notebook/PC** (sofern der Scanner dort angeschlossen wird, Scans nach `~/Scans`):
 - User-Dienst `~/.config/systemd/user/pyscan.service`, Log: `journalctl --user -u pyscan -f`
 - Einschalten mit `systemctl --user enable --now pyscan`, abschalten mit `systemctl --user disable --now pyscan`. Nie gleichzeitig mit dem Pi betreiben.
 
