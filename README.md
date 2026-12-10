@@ -2,6 +2,8 @@
 
 Tastendienst für Scan-to-Paperless: Getestet mit dem **Fujitsu fi-6130**: pyScan fragt jede Sekunde die Tasten und den Papiersensor des Scanners ab (`scanimage -A`). Wird bei eingelegtem Papier **Scan** gedrückt, startet es die Funktion, die am Display eingestellt ist (F1–F9). **Send to** macht dasselbe und schickt zusätzlich einen Link aufs Handy (siehe unten).
 
+Der Ursprung wurde manuell gecodet, nach den ersten Erfolgen hat Claude hier übernommen.
+
 ## Tastenbelegung
 
 Alle Tasten scannen **beidseitig**. Leere Seiten (leere Rückseiten, fast leere Adressblätter) werden aussortiert und landen in `~/Scans-blank`, gehen also nicht verloren.
